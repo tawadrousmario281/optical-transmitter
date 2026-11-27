@@ -1,567 +1,220 @@
-
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-
-    <meta name="theme-color" content="#000000">
-
-    <title>Optical Transmitter</title>
-
-    <style>
-        * {
-            box-sizing: border-box;
-        }
-
-        html, body {
-            width: 100%;
-            max-width: 100vw;
-            height: 100%;
-            margin: 0;
-            padding: 0;
-            overflow: hidden;
-            overscroll-behavior: none;
-            -webkit-text-size-adjust: 100%;
-        }
-
-        body {
-            background: black;
-            color: white;
-            font-family: Arial, sans-serif;
-            text-align: center;
-        }
-
-        #controls {
-            width: 100%;
-            max-width: 400px;
-            margin: 0 auto;
-            padding: 20px;
-        }
-
-        h1 {
-            font-size: clamp(20px, 6vw, 28px);
-            margin: 15px 0 25px;
-        }
-
-        input {
-            display: block;
-            width: 100%;
-            padding: 12px;
-            font-size: 16px;
-            border: 1px solid grey;
-            border-radius: 8px;
-            margin-bottom: 12px;
-        }
-
-        button {
-            padding: 12px 16px;
-            font-size: 16px;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            touch-action: manipulation;
-        }
-
-        #sendButton {
-            width: 100%;
-            background: #2563eb;
-            color: white;
-        }
-
-        #calibrateButton {
-            width: 100%;
-            margin-top: 12px;
-            background: #15803d;
-            color: white;
-        }
-
-        .top-button {
-            display: none;
-            position: fixed;
-            top: 15px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: #b91c1c;
-            color: white;
-            z-index: 100;
-        }
-
-        #countdown {
-            display: none;
-            position: fixed;
-            top: 85px;
-            left: 0;
-            width: 100%;
-            font-size: 48px;
-            font-weight: bold;
-            color: #888888;
-        }
-
-        #skipButton {
-            display: none;
-            position: fixed;
-            top: 155px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: #2563eb;
-            color: white;
-            z-index: 100;
-        }
-
-        #skipThreeButton {
-            display: none;
-            position: fixed;
-            top: 210px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: #2563eb;
-            color: white;
-            z-index: 100;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#030812">
+  <title>Optical Link</title>
+  <style>
+    :root { color-scheme: dark; --blue: #36c9ff; --muted: #91a9c8; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; min-height: 100%; }
+    body { background: #030812; color: #e8f5ff; font-family: Arial, Helvetica, sans-serif; -webkit-text-size-adjust: 100%; }
+    body.flashing { background: #000; }
+    body.flashing .app { display: none; }
+    .app { position: relative; min-height: 100dvh; overflow: hidden; background: radial-gradient(ellipse 62% 35% at 50% 30%, #0a1b37 0%, #030812 74%); padding: 40px 18px 34px; }
+    .app::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .23; background-image: linear-gradient(#12558a22 1px,transparent 1px),linear-gradient(90deg,#12558a22 1px,transparent 1px); background-size: 36px 36px; mask-image: linear-gradient(to bottom,transparent 4%,black 42%,transparent 90%); }
+    .frame { position: relative; width: min(100%, 900px); min-height: min(720px, calc(100dvh - 80px)); margin: auto; padding: 48px clamp(12px,4vw,45px) 36px; border: 1px solid #17527a; clip-path: polygon(24px 0,calc(100% - 24px) 0,100% 24px,100% calc(100% - 24px),calc(100% - 24px) 100%,24px 100%,0 calc(100% - 24px),0 24px); background: linear-gradient(135deg,#06152a88,#02071044); box-shadow: inset 0 0 45px #0a67a51e; }
+    .corner { position: absolute; width: 54px; height: 54px; pointer-events: none; border-color: #31c5ff; border-style: solid; filter: drop-shadow(0 0 7px #149aff88); }
+    .tl { top: 0; left: 0; border-width: 2px 0 0 2px; } .tr { top: 0; right: 0; border-width: 2px 2px 0 0; }
+    .bl { bottom: 0; left: 0; border-width: 0 0 2px 2px; } .br { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
+    h1 { margin: 2px 0 9px; text-align: center; font-weight: 800; font-size: clamp(29px, 7vw, 60px); letter-spacing: .12em; line-height: 1.15; text-shadow: 0 0 18px #1989ff99,0 0 2px #fff; }
+    .subtitle { margin: 0; color: #a9d6f5; text-align: center; text-transform: uppercase; font-size: clamp(9px, 1.8vw, 12px); letter-spacing: .34em; }
+    .wave { display: block; width: min(100%, 560px); height: 126px; margin: 12px auto 20px; overflow: visible; }
+    .wave-grid { stroke: #2e91cd; stroke-width: .7; opacity: .18; }
+    .wave-line { fill: none; stroke: #4cd9ff; stroke-width: 2.6; filter: drop-shadow(0 0 6px #26caff); stroke-linejoin: round; stroke-linecap: round; }
+    .wave-glow { fill: none; stroke: #177aff; stroke-width: 9; opacity: .23; filter: blur(9px); }
+    .panel { position: relative; width: min(100%, 630px); margin: 0 auto; padding: clamp(18px,4vw,32px); border: 1px solid #248acc; border-radius: 18px; background: linear-gradient(145deg,#061326e8,#06101fe8); box-shadow: 0 0 20px #0075ff16, inset 0 0 30px #006dd80d; }
+    .field-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; color: #cce7fb; font-size: 13px; font-weight: 700; letter-spacing: .15em; }
+    .count { color: #9fbed5; font-weight: 400; letter-spacing: .06em; }
+    #message { display: block; width: 100%; min-height: 94px; resize: none; background: linear-gradient(120deg,#0b1e37,#09162a); border: 1px solid #2e91db; border-radius: 13px; outline: none; color: #fff; font: 16px Arial, Helvetica, sans-serif; padding: 17px; }
+    #message:focus { border-color: #64dbff; box-shadow: 0 0 0 2px #17baff26; }
+    #message::placeholder { color: #7692ae; }
+    button { cursor: pointer; font-family: inherit; touch-action: manipulation; }
+    #sendButton { display: block; width: min(100%,470px); margin: 28px auto 18px; padding: 17px 16px; color: white; background: linear-gradient(180deg,#1867bf,#06346f); border: 2px solid #55d9ff; border-radius: 14px; font-size: clamp(14px,3.6vw,18px); font-weight: 800; letter-spacing: .15em; box-shadow: 0 0 16px #159eff83,inset 0 0 20px #48aaff35; }
+    #sendButton:active { transform: translateY(1px); }
+    #calibrateButton { display: block; width: min(100%,290px); margin: 0 auto; padding: 13px 12px; background: #061427; color: #b7eaff; border: 1px solid #2897da; border-radius: 11px; font-size: 13px; font-weight: 700; letter-spacing: .12em; }
+    .note { margin: 18px auto 0; max-width: 400px; color: #7895af; text-align: center; font-size: 12px; line-height: 1.5; }
+    #countdown { display: none; position: fixed; z-index: 10; top: 82px; left: 0; width: 100%; color: #9da3b0; text-align: center; font-size: 54px; font-weight: 800; }
+    .operation-button { display: none; position: fixed; z-index: 11; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 30px); padding: 12px 17px; border: 1px solid #59c8ff; border-radius: 9px; background: #08346d; color: white; font-size: 14px; }
+    #stopButton { top: 14px; background: #a41f34; border-color: #f16a7f; }
+    #skipButton { top: 160px; } #skipThreeButton { top: 215px; }
+    @media(max-width: 520px) { .app { padding: 15px 10px; } .frame { min-height: calc(100dvh - 30px); padding: 40px 13px 28px; } .wave { height: 100px; margin: 9px auto 18px; } .panel { padding: 18px 15px; } h1 { letter-spacing: .08em; } .subtitle { letter-spacing: .19em; } #sendButton { margin-top: 22px; } }
+    @media(prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  </style>
 </head>
-
 <body>
-
-    <div id="controls">
-
-        <h1>Optical Transmitter</h1>
-
-        <input
-            id="message"
-            placeholder="Enter message"
-            maxlength="32"
-            autocomplete="off"
-            autocorrect="off"
-            spellcheck="false"
-        >
-
-        <button id="sendButton" onclick="transmit()">
-            Send
-        </button>
-
-        <button id="calibrateButton" onclick="autoCalibrate()">
-            Calibrate
-        </button>
-
+  <main class="app" id="app">
+    <div class="frame">
+      <span class="corner tl"></span><span class="corner tr"></span>
+      <span class="corner bl"></span><span class="corner br"></span>
+      <h1>OPTICAL LINK</h1>
+      <p class="subtitle">Transmit messages to a magical light device</p>
+      <svg class="wave" viewBox="0 0 560 126" aria-hidden="true">
+        <defs>
+          <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+            <path d="M24 0H0V24" class="wave-grid" fill="none"></path>
+          </pattern>
+        </defs>
+        <rect width="560" height="126" fill="url(#grid)"></rect>
+        <path class="wave-glow" d="M0 63 L110 63 C140 63 140 41 165 41 S202 89 231 89 S260 16 280 16 S309 89 338 89 S366 41 395 41 S422 63 450 63 L560 63"></path>
+        <path class="wave-line" d="M0 63 L110 63 C140 63 140 41 165 41 S202 89 231 89 S260 16 280 16 S309 89 338 89 S366 41 395 41 S422 63 450 63 L560 63"></path>
+      </svg>
+      <section class="panel">
+        <div class="field-heading"><label for="message">MESSAGE</label><span class="count" id="counter">0 / 32</span></div>
+        <textarea id="message" maxlength="32" placeholder="Enter your message..." spellcheck="false" autocorrect="off" autocomplete="off"></textarea>
+        <button id="sendButton" onclick="transmit()">▶ &nbsp; SEND MESSAGE</button>
+        <button id="calibrateButton" onclick="autoCalibrate()">◎ &nbsp; CALIBRATE SENSOR</button>
+      </section>
+      <p class="note">Place your phone screen over the receiver before transmitting.</p>
     </div>
-
-    <div id="countdown"></div>
-
-    <button id="skipButton" onclick="skipCountdown()">
-        Skip Countdown
-    </button>
-
-    <button id="skipThreeButton" onclick="skipInThree()">
-        Skip in 3 Seconds
-    </button>
-
-    <button id="stopButton"
-            class="top-button"
-            onclick="stopTransmission()">
-        Stop Transmission
-    </button>
-
-
-    <script>
-
-        // =====================================
-        // CONFIGURATION
-        // =====================================
-
-        const BIT_TIME = 75;
-        const COUNTDOWN_TIME = 10;
-        const INITIAL_BLACK_TIME = 1000;
-
-        const PREAMBLE_TIME = 112;
-        const CALIBRATION_PREAMBLE_TIME = 300;
-        const CALIBRATION_TIME = 2000;
-
-
-        // =====================================
-        // STATE
-        // =====================================
-
-        let transmitting = false;
-        let skipTimer = false;
-        let countdownEnd = 0;
-
-
-        // =====================================
-        // ELEMENTS
-        // =====================================
-
-        const controls =
-            document.getElementById("controls");
-
-        const countdownDisplay =
-            document.getElementById("countdown");
-
-        const stopButton =
-            document.getElementById("stopButton");
-
-        const skipButton =
-            document.getElementById("skipButton");
-
-        const skipThreeButton =
-            document.getElementById("skipThreeButton");
-
-
-        // =====================================
-        // PREVENT MOBILE SCROLLING
-        // =====================================
-
-        document.addEventListener(
-            "touchmove",
-            function(event) {
-
-                if (event.cancelable) {
-                    event.preventDefault();
-                }
-
-            },
-            { passive: false }
-        );
-
-
-        // =====================================
-        // TIMING
-        // =====================================
-
-        function sleep(ms) {
-
-            return new Promise(
-                resolve => setTimeout(resolve, ms)
-            );
-        }
-
-
-        // =====================================
-        // STOP TRANSMISSION
-        // =====================================
-
-        function stopTransmission() {
-
-            transmitting = false;
-
-            document.body.style.background = "black";
-
-            countdownDisplay.style.display = "none";
-            skipButton.style.display = "none";
-            skipThreeButton.style.display = "none";
-        }
-
-
-        // =====================================
-        // SKIP COUNTDOWN
-        // =====================================
-
-        function skipCountdown() {
-
-            skipTimer = true;
-
-            countdownDisplay.style.display = "none";
-            skipButton.style.display = "none";
-            skipThreeButton.style.display = "none";
-        }
-
-
-        function skipInThree() {
-
-            countdownEnd = Math.min(
-                countdownEnd,
-                performance.now() + 3000
-            );
-
-            skipThreeButton.style.display = "none";
-        }
-
-
-        // =====================================
-        // COUNTDOWN
-        // =====================================
-
-        async function countdown() {
-
-            skipTimer = false;
-
-            countdownDisplay.style.display = "block";
-            skipButton.style.display = "block";
-            skipThreeButton.style.display = "block";
-
-            countdownEnd =
-                performance.now() + COUNTDOWN_TIME * 1000;
-
-            while (transmitting && !skipTimer) {
-
-                const remaining = Math.ceil(
-                    (countdownEnd - performance.now()) / 1000
-                );
-
-                if (remaining <= 0) {
-                    break;
-                }
-
-                countdownDisplay.textContent = remaining;
-
-                await sleep(20);
-            }
-
-            countdownDisplay.style.display = "none";
-            countdownDisplay.textContent = "";
-
-            skipButton.style.display = "none";
-            skipThreeButton.style.display = "none";
-        }
-
-
-        // =====================================
-        // BEGIN TRANSMISSION
-        // =====================================
-
-        function beginTransmission() {
-
-            document.activeElement.blur();
-
-            transmitting = true;
-            skipTimer = false;
-
-            controls.style.display = "none";
-            stopButton.style.display = "block";
-
-            document.body.style.background = "black";
-        }
-
-
-        // =====================================
-        // FINISH TRANSMISSION
-        // =====================================
-
-        function finishTransmission() {
-
-            transmitting = false;
-
-            document.body.style.background = "black";
-
-            controls.style.display = "block";
-            stopButton.style.display = "none";
-
-            countdownDisplay.style.display = "none";
-            skipButton.style.display = "none";
-            skipThreeButton.style.display = "none";
-        }
-
-
-        // =====================================
-        // SEND ONE BIT
-        // =====================================
-
-        async function sendBit(bit, duration = BIT_TIME) {
-
-            if (!transmitting) {
-                return;
-            }
-
-            document.body.style.background =
-                bit === "1" ? "white" : "black";
-
-            const end = performance.now() + duration;
-
-            while (
-                transmitting &&
-                performance.now() < end
-            ) {
-
-                await sleep(
-                    Math.min(
-                        20,
-                        Math.max(0, end - performance.now())
-                    )
-                );
-            }
-        }
-
-
-        // =====================================
-        // SEND A BIT SEQUENCE
-        // =====================================
-
-        async function sendSequence(sequence, duration) {
-
-            for (const bit of sequence) {
-
-                if (!transmitting) {
-                    return;
-                }
-
-                await sendBit(bit, duration);
-            }
-        }
-
-
-        // =====================================
-        // NORMAL MESSAGE PREAMBLE
-        // =====================================
-
-        async function sendPreamble() {
-
-            await sendSequence(
-                "01010",
-                PREAMBLE_TIME
-            );
-        }
-
-
-        // =====================================
-        // CALIBRATION PREAMBLE
-        // =====================================
-
-        async function sendCalibrationPreamble() {
-
-            await sendSequence(
-                "01010",
-                CALIBRATION_PREAMBLE_TIME
-            );
-        }
-
-
-        // =====================================
-        // SEND ASCII CHARACTER
-        // =====================================
-
-        async function sendCharacter(character) {
-
-            const binary = character
-                .charCodeAt(0)
-                .toString(2)
-                .padStart(8, "0");
-
-            // Start bit
-            await sendBit("1");
-
-            // Eight data bits
-            await sendSequence(binary, BIT_TIME);
-
-            // Stop bit
-            await sendBit("0");
-        }
-
-
-        // =====================================
-        // AUTOMATIC CALIBRATION
-        // =====================================
-
-        async function autoCalibrate() {
-
-            if (transmitting) {
-                return;
-            }
-
-            beginTransmission();
-
-            await countdown();
-
-            // Establish black baseline
-
-            await sendBit("0", 2000);
-
-            // Calibration preamble
-
-            await sendCalibrationPreamble();
-
-            // White, black, white, black
-            // Each for 2000 ms
-
-            await sendSequence(
-                "1010",
-                CALIBRATION_TIME
-            );
-
-            // Final white marker
-
-            await sendBit(
-                "1",
-                CALIBRATION_PREAMBLE_TIME
-            );
-
-            // Return to black
-
-            await sendBit("0", 1000);
-
-            finishTransmission();
-        }
-
-
-        // =====================================
-        // NORMAL MESSAGE TRANSMISSION
-        // =====================================
-
-        async function transmit() {
-
-            if (transmitting) {
-                return;
-            }
-
-            const message =
-                document.getElementById("message").value;
-
-            if (!message) {
-                return;
-            }
-
-            // ASCII-only message
-
-            if ([...message].some(c =>
-                c.charCodeAt(0) > 127 ||
-                c.charCodeAt(0) === 0
-            )) {
-
-                alert("Use ordinary ASCII characters only.");
-
-                return;
-            }
-
-            beginTransmission();
-
-            await countdown();
-
-            // Initial black screen
-
-            await sendBit(
-                "0",
-                INITIAL_BLACK_TIME
-            );
-
-            // Message preamble
-
-            await sendPreamble();
-
-            // Transmit characters
-
-            for (const character of message) {
-
-                if (!transmitting) {
-                    break;
-                }
-
-                await sendCharacter(character);
-            }
-
-            // End-of-message marker
-
-            if (transmitting) {
-
-                await sendCharacter("\x00");
-            }
-
-            finishTransmission();
-        }
-
-    </script>
-
+  </main>
+
+  <div id="countdown"></div>
+  <button id="stopButton" class="operation-button" onclick="stopTransmission()">Stop Transmission</button>
+  <button id="skipButton" class="operation-button" onclick="skipCountdown()">Skip Countdown</button>
+  <button id="skipThreeButton" class="operation-button" onclick="skipInThree()">Skip in 3 Seconds</button>
+
+  <script>
+    // These durations match the working Arduino receiver.
+    const BIT_TIME = 75;
+    const COUNTDOWN_TIME = 10;
+    const INITIAL_BLACK_TIME = 1000;
+    const PREAMBLE_TIME = 112;
+    const CALIBRATION_PREAMBLE_TIME = 300;
+    const CALIBRATION_TIME = 2000;
+
+    let transmitting = false;
+    let skipTimer = false;
+    let countdownEnd = 0;
+
+    const messageInput = document.getElementById('message');
+    const counter = document.getElementById('counter');
+    const countdownDisplay = document.getElementById('countdown');
+    const stopButton = document.getElementById('stopButton');
+    const skipButton = document.getElementById('skipButton');
+    const skipThreeButton = document.getElementById('skipThreeButton');
+
+    messageInput.addEventListener('input', () => {
+      counter.textContent = messageInput.value.length + ' / 32';
+    });
+
+    document.addEventListener('touchmove', event => {
+      if (transmitting && event.cancelable) event.preventDefault();
+    }, { passive: false });
+
+    function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+    function stopTransmission() {
+      transmitting = false;
+      document.body.style.background = 'black';
+      countdownDisplay.style.display = 'none';
+      skipButton.style.display = 'none';
+      skipThreeButton.style.display = 'none';
+    }
+
+    function skipCountdown() {
+      skipTimer = true;
+      countdownDisplay.style.display = 'none';
+      skipButton.style.display = 'none';
+      skipThreeButton.style.display = 'none';
+    }
+
+    function skipInThree() {
+      countdownEnd = Math.min(countdownEnd, performance.now() + 3000);
+      skipThreeButton.style.display = 'none';
+    }
+
+    async function countdown() {
+      skipTimer = false;
+      countdownDisplay.style.display = 'block';
+      skipButton.style.display = 'block';
+      skipThreeButton.style.display = 'block';
+      countdownEnd = performance.now() + COUNTDOWN_TIME * 1000;
+      while (transmitting && !skipTimer) {
+        const remaining = Math.ceil((countdownEnd - performance.now()) / 1000);
+        if (remaining <= 0) break;
+        countdownDisplay.textContent = remaining;
+        await sleep(20);
+      }
+      countdownDisplay.style.display = 'none';
+      countdownDisplay.textContent = '';
+      skipButton.style.display = 'none';
+      skipThreeButton.style.display = 'none';
+    }
+
+    function beginTransmission() {
+      document.activeElement.blur();
+      transmitting = true;
+      document.body.classList.add('flashing');
+      document.body.style.background = 'black';
+      stopButton.style.display = 'block';
+    }
+
+    function finishTransmission() {
+      transmitting = false;
+      document.body.style.background = 'black';
+      document.body.classList.remove('flashing');
+      stopButton.style.display = 'none';
+      countdownDisplay.style.display = 'none';
+      skipButton.style.display = 'none';
+      skipThreeButton.style.display = 'none';
+    }
+
+    async function sendBit(bit, duration = BIT_TIME) {
+      if (!transmitting) return;
+      document.body.style.background = bit === '1' ? 'white' : 'black';
+      const end = performance.now() + duration;
+      while (transmitting && performance.now() < end) {
+        await sleep(Math.min(20, Math.max(0, end - performance.now())));
+      }
+    }
+
+    async function sendSequence(sequence, duration) {
+      for (const bit of sequence) {
+        if (!transmitting) return;
+        await sendBit(bit, duration);
+      }
+    }
+
+    async function sendCharacter(character) {
+      const binary = character.charCodeAt(0).toString(2).padStart(8, '0');
+      await sendBit('1');                 // start bit
+      await sendSequence(binary, BIT_TIME); // 8 data bits, MSB first
+      await sendBit('0');                 // stop bit
+    }
+
+    async function autoCalibrate() {
+      if (transmitting) return;
+      beginTransmission();
+      await countdown();
+      if (transmitting) await sendBit('0', 2000);
+      if (transmitting) await sendSequence('01010', CALIBRATION_PREAMBLE_TIME);
+      if (transmitting) await sendSequence('1010', CALIBRATION_TIME);
+      if (transmitting) await sendBit('1', CALIBRATION_PREAMBLE_TIME);
+      if (transmitting) await sendBit('0', 1000);
+      finishTransmission();
+    }
+
+    async function transmit() {
+      if (transmitting) return;
+      const message = messageInput.value;
+      if (!message) return;
+      if ([...message].some(c => c.charCodeAt(0) > 127 || c.charCodeAt(0) === 0)) {
+        alert('Use ordinary ASCII characters only.');
+        return;
+      }
+      beginTransmission();
+      await countdown();
+      if (transmitting) await sendBit('0', INITIAL_BLACK_TIME);
+      if (transmitting) await sendSequence('01010', PREAMBLE_TIME);
+      for (const character of message) {
+        if (!transmitting) break;
+        await sendCharacter(character);
+      }
+      if (transmitting) await sendCharacter('\x00'); // end marker
+      finishTransmission();
+    }
+  </script>
 </body>
 </html>
