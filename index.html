@@ -34,6 +34,8 @@
     #sendButton { display: block; width: min(100%,470px); margin: 28px auto 18px; padding: 17px 16px; color: white; background: linear-gradient(180deg,#1867bf,#06346f); border: 2px solid #55d9ff; border-radius: 14px; font-size: clamp(14px,3.6vw,18px); font-weight: 800; letter-spacing: .15em; box-shadow: 0 0 16px #159eff83,inset 0 0 20px #48aaff35; }
     #sendButton:active { transform: translateY(1px); }
     #calibrateButton { display: block; width: min(100%,290px); margin: 0 auto; padding: 13px 12px; background: #061427; color: #b7eaff; border: 1px solid #2897da; border-radius: 11px; font-size: 13px; font-weight: 700; letter-spacing: .12em; }
+    #clearButton { display: block; width: min(100%,290px); margin: 12px auto 0; padding: 13px 12px; background: linear-gradient(180deg,#411526,#230c17); color: #ffc6d0; border: 1px solid #e1647b; border-radius: 11px; font-size: 13px; font-weight: 700; letter-spacing: .12em; box-shadow: 0 0 13px #d8314d24; }
+    #clearButton:active { transform: translateY(1px); }
     .note { margin: 18px auto 0; max-width: 400px; color: #7895af; text-align: center; font-size: 12px; line-height: 1.5; }
     #countdown { display: none; position: fixed; z-index: 10; top: 82px; left: 0; width: 100%; color: #9da3b0; text-align: center; font-size: 54px; font-weight: 800; }
     .operation-button { display: none; position: fixed; z-index: 11; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 30px); padding: 12px 17px; border: 1px solid #59c8ff; border-radius: 9px; background: #08346d; color: white; font-size: 14px; }
@@ -65,6 +67,7 @@
         <textarea id="message" maxlength="32" placeholder="Enter your message..." spellcheck="false" autocorrect="off" autocomplete="off"></textarea>
         <button id="sendButton" onclick="transmit()">▶ &nbsp; SEND MESSAGE</button>
         <button id="calibrateButton" onclick="autoCalibrate()">◎ &nbsp; CALIBRATE SENSOR</button>
+        <button id="clearButton" onclick="clearDisplay()">✕ &nbsp; CLEAR DISPLAY</button>
       </section>
       <p class="note">Place your phone screen over the receiver before transmitting.</p>
     </div>
@@ -83,6 +86,7 @@
     const PREAMBLE_TIME = 112;
     const CALIBRATION_PREAMBLE_TIME = 300;
     const CALIBRATION_TIME = 2000;
+    const CLEAR_PREAMBLE_TIME = 500;
 
     let transmitting = false;
     let skipTimer = false;
@@ -192,6 +196,18 @@
       if (transmitting) await sendSequence('01010', CALIBRATION_PREAMBLE_TIME);
       if (transmitting) await sendSequence('1010', CALIBRATION_TIME);
       if (transmitting) await sendBit('1', CALIBRATION_PREAMBLE_TIME);
+      if (transmitting) await sendBit('0', 1000);
+      finishTransmission();
+    }
+
+    // New clear command: a dedicated 500 ms 01010 preamble.
+    // The Arduino receiver must be updated to recognise this command.
+    async function clearDisplay() {
+      if (transmitting) return;
+      beginTransmission();
+      await countdown();
+      if (transmitting) await sendBit('0', 2000);
+      if (transmitting) await sendSequence('01010', CLEAR_PREAMBLE_TIME);
       if (transmitting) await sendBit('0', 1000);
       finishTransmission();
     }
