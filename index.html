@@ -200,14 +200,15 @@
       finishTransmission();
     }
 
-    // New clear command: a dedicated 500 ms 01010 preamble.
-    // The Arduino receiver must be updated to recognise this command.
+    // Clear command: four completed 500 ms pulses (white, black, white, black).
+    // The short white marker terminates the last black pulse for detection.
     async function clearDisplay() {
       if (transmitting) return;
       beginTransmission();
       await countdown();
       if (transmitting) await sendBit('0', 2000);
       if (transmitting) await sendSequence('01010', CLEAR_PREAMBLE_TIME);
+      if (transmitting) await sendBit('1', 150); // final black-to-white edge
       if (transmitting) await sendBit('0', 1000);
       finishTransmission();
     }
