@@ -266,7 +266,8 @@
       if (transmitting) return;
       const before = getMessageTokens();
       if (before.filter(c=>c!==10).length >= 32) { alert('The LCD only has 32 character positions.'); return; }
-      messageInput.focus({preventScroll:true});
+      // Keep the editor unfocused: focusing contenteditable opens the
+      // on-screen keyboard on mobile. A saved DOM Range is enough to insert.
       const selection = window.getSelection();
       if (lastCaret) {
         try { selection.removeAllRanges(); selection.addRange(lastCaret); }
@@ -293,23 +294,10 @@
       }
       lastValidHTML=messageInput.innerHTML;
       rememberCaret();
-      // On mobile, the symbol button may steal focus after its click handler.
-      // Restore the editable selection after that default focus behaviour.
-      requestAnimationFrame(() => {
-        if (!symbol.isConnected || transmitting) return;
-        messageInput.focus({preventScroll:true});
-        const activeSelection=window.getSelection();
-        const saved=document.createRange();
-        if (caretAnchor.isConnected) {
-          saved.setStart(caretAnchor, Math.min(1,caretAnchor.length));
-        } else {
-          saved.setStartAfter(symbol);
-        }
-        saved.collapse(true);
-        activeSelection.removeAllRanges();
-        activeSelection.addRange(saved);
-        rememberCaret();
-      });
+      // Preserve the insertion point for the next symbol without refocusing
+      // the message field (which would reopen the mobile keyboard).
+      // Typing is still available when the user deliberately taps the editor.
+
     }
 
     // A real BR forces a visible second line, even after an atomic symbol.
