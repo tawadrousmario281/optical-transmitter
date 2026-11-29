@@ -27,9 +27,23 @@
     .panel { position: relative; width: min(100%, 630px); margin: 0 auto; padding: clamp(18px,4vw,32px); border: 1px solid #248acc; border-radius: 18px; background: linear-gradient(145deg,#061326e8,#06101fe8); box-shadow: 0 0 20px #0075ff16, inset 0 0 30px #006dd80d; }
     .field-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; color: #cce7fb; font-size: 13px; font-weight: 700; letter-spacing: .15em; }
     .count { color: #9fbed5; font-weight: 400; letter-spacing: .06em; }
-    #message { display: block; width: 100%; min-height: 94px; resize: none; background: linear-gradient(120deg,#0b1e37,#09162a); border: 1px solid #2e91db; border-radius: 13px; outline: none; color: #fff; font: 16px Arial, Helvetica, sans-serif; padding: 17px; }
+    #message { display: block; width: 100%; min-height: 94px; max-height: 138px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: linear-gradient(120deg,#0b1e37,#09162a); border: 1px solid #2e91db; border-radius: 13px; outline: none; color: #fff; font: 16px Arial, Helvetica, sans-serif; padding: 17px; }
     #message:focus { border-color: #64dbff; box-shadow: 0 0 0 2px #17baff26; }
-    #message::placeholder { color: #7692ae; }
+    #message:empty::before { content: attr(data-placeholder); color: #7692ae; pointer-events: none; }
+    .lcd-glyph { display:inline-block; vertical-align:-6px; width:32px; height:44px; margin:0 2px; border-radius:5px; border:1px solid #285477; background:#11263a center / 24px 36px no-repeat; image-rendering:pixelated; flex-shrink:0; }
+    .symbol-guide { width: min(100%, 630px); margin: 18px auto 0; border: 1px solid #24517a; border-radius: 14px; background: #071427e6; }
+    .symbol-guide summary { cursor: pointer; padding: 16px; font-size: 13px; letter-spacing: .12em; font-weight: 700; color: #b7eaff; }
+    .symbol-body { padding: 0 13px 15px; }
+    .symbol-hint { color: #91a9c8; font-size: 12px; line-height: 1.5; text-align: center; }
+    .symbol-controls { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+    .symbol-controls button { padding: 7px 12px; color: #cdeeff; border: 1px solid #245f90; background: #0b2442; border-radius: 8px; font-size: 12px; }
+    .symbol-controls button.chosen { border-color: #4ccfff; background: #154d78; }
+    .symbol-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(55px,1fr)); gap: 6px; max-height: 340px; overflow-y: auto; }
+    .symbol-tile { min-height: 66px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px solid #214966; background: #0a1d35; border-radius: 8px; color: #afcce4; }
+    .symbol-tile:active { border-color: #59d5ff; }
+    .symbol-tile .lcd-glyph { pointer-events: none; }
+    .symbol-code { font: 10px monospace; opacity: .8; }
+    body.flashing { overflow: hidden; touch-action: none; }
     button { cursor: pointer; font-family: inherit; touch-action: manipulation; }
     #sendButton { display: block; width: min(100%,470px); margin: 28px auto 18px; padding: 17px 16px; color: white; background: linear-gradient(180deg,#1867bf,#06346f); border: 2px solid #55d9ff; border-radius: 14px; font-size: clamp(14px,3.6vw,18px); font-weight: 800; letter-spacing: .15em; box-shadow: 0 0 16px #159eff83,inset 0 0 20px #48aaff35; }
     #sendButton:active { transform: translateY(1px); }
@@ -65,12 +79,24 @@
       </svg>
       <section class="panel">
         <div class="field-heading"><label for="message">MESSAGE</label><span class="count" id="counter">0 / 32</span></div>
-        <textarea id="message" maxlength="33" rows="2" placeholder="Enter your message..." spellcheck="false" autocorrect="off" autocomplete="off"></textarea>
-        <p class="format-note">Note: No emojis are allowed and you can write up to 16 characters on two separate lines</p>
+        <div id="message" contenteditable="true" role="textbox" aria-label="Message" aria-multiline="true" data-placeholder="Enter your message..." spellcheck="false" autocorrect="off" autocomplete="off"></div>
+        <p class="format-note">Note: No modern emojis. Up to 16 characters on each of two lines. Choose supported LCD symbols below.</p>
         <button id="sendButton" onclick="transmit()">▶ &nbsp; SEND MESSAGE</button>
         <button id="calibrateButton" onclick="autoCalibrate()">◎ &nbsp; CALIBRATE SENSOR</button>
         <button id="clearButton" onclick="clearDisplay()">✕ &nbsp; CLEAR DISPLAY</button>
       </section>
+      <details class="symbol-guide" id="symbolGuide">
+        <summary>◇ &nbsp; LCD SYMBOL LIBRARY</summary>
+        <div class="symbol-body">
+          <p class="symbol-hint">Select a character to insert it at your cursor.</p>
+          <div class="symbol-controls">
+            <button type="button" id="symbolsSpecial">Special Symbols</button>
+            <button type="button" id="symbolsExtended">Extended Characters</button>
+            <button type="button" id="symbolsAll">All Symbols</button>
+          </div>
+          <div class="symbol-grid" id="symbolGrid"></div>
+        </div>
+      </details>
       <p class="note">Place your phone screen over the receiver before transmitting.</p>
     </div>
   </main>
@@ -101,19 +127,195 @@
     const skipButton = document.getElementById('skipButton');
     const skipThreeButton = document.getElementById('skipThreeButton');
 
-    // Preserve normal automatic 16+16 LCD wrapping, but allow one explicit newline.
-    messageInput.addEventListener('input', () => {
-      const original = messageInput.value.replace(/\r/g, '');
-      const parts = original.split('\n');
-      let formatted;
-      if (parts.length > 1) {
-        // Extra Enter presses are ignored; explicit rows are at most 16 chars.
-        formatted = parts[0].slice(0, 16) + '\n' + parts.slice(1).join('').slice(0, 16);
-      } else {
-        formatted = original.slice(0, 32);
+    // --- LCD ROM symbol editor ---
+    // Ordinary keyboard text stays as text; an inserted LCD symbol is an atomic span.
+    // Its data-code is exactly the 8-bit byte sent over the optical link.
+    // Actual 5x8 bitmap patterns from the HD44780 Japanese A00 character table.
+    // Source: rwbl/lcd-display-designer-v2/source/tablechars.def (GPL-3.0).
+    // Copyright and licensing information: https://github.com/rwbl/lcd-display-designer-v2
+    // Each pair of hexadecimal digits encodes one 5-pixel row, top to bottom.
+    const LCD_BITMAPS = {"32":"0000000000000000","33":"0404040404000400","34":"0a0a0a0000000000","35":"0a0a1f0a1f0a0a00","36":"040f140e051e0400","37":"1819020408130300","38":"0c12140815120d00","39":"0c04080000000000","40":"0204080808040200","41":"0804020202040800","42":"0004150e15040000","43":"0004041f04040000","44":"000000000c040800","45":"0000001f00000000","46":"00000000000c0c00","47":"0001020408100000","48":"0e11131519110e00","49":"040c040404040e00","50":"0e11010204081f00","51":"1f02040201110e00","52":"02060a121f020200","53":"1f101e0101110e00","54":"0608101e11110e00","55":"1f01020408080800","56":"0e11110e11110e00","57":"0e11110f01020c00","58":"000c0c000c0c0000","59":"000c0c000c040800","60":"0204081008040200","61":"00001f001f000000","62":"1008040204081000","63":"0e11010204000400","64":"0e11010d15150e00","65":"0e1111111f111100","66":"1e11111e11111e00","67":"0e11101010110e00","68":"1e11111111111e00","69":"1f10101e10101f00","70":"1f10101e10101000","71":"0e11101711110f00","72":"1111111f11111100","73":"0e04040404040e00","74":"0702020202120c00","75":"1112141814121100","76":"1010101010101f00","77":"111b151511111100","78":"1111191513111100","79":"0e11111111110e00","80":"1e11111e10101000","81":"0e11111115120d00","82":"1e11111e14121100","83":"0f10100e01011e00","84":"1f04040404040400","85":"1111111111110e00","86":"11111111110a0400","87":"1111111515150a00","88":"11110a040a111100","89":"1111110a04040400","90":"1f01020408101f00","91":"0e08080808080e00","92":"110a1f041f040400","93":"0e02020202020e00","94":"040a110000000000","95":"0000000000001f00","96":"0804020000000000","97":"00000e010f110f00","98":"1010161911111e00","99":"00000e1010110e00","100":"01010d1311110f00","101":"00000e111f100e00","102":"0609081c08080800","103":"00000f110f010e00","104":"1010161911111100","105":"04000c0404040e00","106":"0206020202120c00","107":"1010121418141200","108":"0c04040404040e00","109":"00001a1515111100","110":"0000161911111100","111":"00000e1111110e00","112":"00001e111e101000","113":"00000d130f010100","114":"0000161910101000","115":"00000f100e011e00","116":"08081c0808090600","117":"0000111111130d00","118":"00001111110a0400","119":"0000111115150a00","120":"0000110a040a1100","121":"000011110f010e00","122":"00001f0204081f00","123":"0204040804040200","124":"0404040404040400","125":"0804040204040800","126":"0004021f02040000","127":"0004081f08040000","161":"000000001c141c00","162":"0704040400000000","163":"0000000404041c00","164":"0000000010080400","165":"0000000c0c000000","166":"001f011f01020400","167":"00001f0106040800","168":"000002040c140400","169":"0000041f11010600","170":"0000001f04041f00","171":"0000021f060a1200","172":"0000081f090a0800","173":"0000000e02021f00","174":"00001e021e021e00","175":"0000001515010600","176":"000000001f000000","177":"1f01050604040800","178":"0102040c14040400","179":"041f111101020400","180":"00001f0404041f00","181":"021f02060a120200","182":"081f090909091200","183":"041f041f04040400","184":"000f091101020c00","185":"080f120202020400","186":"001f010101011f00","187":"0a1f0a0a02040800","188":"0018011901021c00","189":"001f0102040a1100","190":"081f090a08080700","191":"0011110901020c00","192":"000f091503020c00","193":"021c041f04040800","194":"0015150101020400","195":"0e001f0404040800","196":"0808080c0a080800","197":"04041f0404081000","198":"000e000000001f00","199":"001f010a040a1000","200":"041f02040e150400","201":"0202020202040800","202":"0004021111111100","203":"10101f1010100f00","204":"001f010101020c00","205":"0008140201010000","206":"041f040415150400","207":"001f01010a040200","208":"000e000e000e0100","209":"00040810111f0100","210":"0001010a040a1000","211":"001f081f08080700","212":"08081f090a080800","213":"000e020202021f00","214":"001f011f01011f00","215":"0e001f0101020400","216":"1212121202040800","217":"0004141415151600","218":"0010101112141800","219":"001f111111111f00","220":"001f111101020400","221":"0018000101021c00","222":"0412080000000000","223":"1c141c0000000000","224":"0000091512120d00","225":"0a000e010f110f00","226":"000e111e111e1000","227":"00000e100c110e00","228":"00111111131d1000","229":"00000f1412110e00","230":"00060911111e1000","231":"000f1111110f0100","232":"0000070404140800","233":"021a020000000000","234":"0200060202020200","235":"0014081400000000","236":"040e14150e040000","237":"08081c081c080f00","238":"0e00161911111100","239":"0a000e1111110e00","240":"00161911111e1000","241":"000d1311110f0100","242":"0e111f11110e0000","243":"000000000b151a00","244":"000e11110a1b0000","245":"0a00111111130d00","246":"1f10080408101f00","247":"001f0a0a0a130000","248":"1f00110a040a1100","249":"00111111110f0100","250":"011e041f04040000","251":"001f080f09110000","252":"001f151f11110000","253":"000004001f000400","254":"0000000000000000","255":"1f1f1f1f1f1f1f00"};
+
+    const glyphCache = new Map();
+    function glyphURL(code) {
+      if (glyphCache.has(code)) return glyphCache.get(code);
+      const hex = LCD_BITMAPS[String(code)];
+      if (!hex) return null;
+      let squares = '';
+      for (let y=0; y<8; y++) {
+        const row = parseInt(hex.slice(y*2,y*2+2),16);
+        for (let x=0; x<5; x++) {
+          if (row & (1<<(4-x))) squares += `<rect x="${x*6+2}" y="${y*6+2}" width="5" height="5"/>`;
+        }
       }
-      if (messageInput.value !== formatted) messageInput.value = formatted;
-      counter.textContent = formatted.replace(/\n/g, '').length + ' / 32';
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 52" shape-rendering="crispEdges"><g fill="#a8dfff">${squares}</g></svg>`;
+      const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      glyphCache.set(code,url);
+      return url;
+    }
+    const grid = document.getElementById('symbolGrid');
+    const modes = ['symbolsSpecial','symbolsExtended','symbolsAll'];
+    const LCD_SUPPORTED = new Set(Object.keys(LCD_BITMAPS).map(Number));
+    const SPECIAL_CODES = [0x7e,0x7f,0xa0,0xa1,0xa2,0xa3,0xa4,0xa5,0xa6,0xa7,0xa8,0xa9,0xaa,0xab,0xac,0xad,0xae,0xaf,0xb0,0xb1,0xb2,0xb3,0xb4,0xb5,0xb6,0xb7,0xb8,0xb9,0xba,0xbb,0xbc,0xbd,0xbe,0xbf,0xc0,0xc1,0xc2,0xc3,0xc4,0xc5,0xc6,0xc7,0xc8,0xc9,0xca,0xcb,0xcc,0xcd,0xce,0xcf,0xd0,0xd1,0xd2,0xd3,0xd4,0xd5,0xd6,0xd7,0xd8,0xd9,0xda,0xdb,0xdc,0xdd,0xde,0xdf,0xe0,0xe1,0xe2,0xe3,0xe4,0xe5,0xe6,0xe7,0xe8,0xe9,0xea,0xeb,0xec,0xed,0xee,0xef,0xf0,0xf1,0xf2,0xf3,0xf4,0xf5,0xf6,0xf7,0xf8,0xf9,0xfa,0xfb,0xfc,0xfd,0xfe,0xff];
+
+    function makeGlyph(code) {
+      const span = document.createElement('span');
+      span.className = 'lcd-glyph';
+      span.contentEditable = 'false';
+      span.dataset.code = String(code);
+      span.setAttribute('aria-label', 'LCD character ' + code.toString(16).toUpperCase().padStart(2,'0'));
+      const url=glyphURL(code);
+      if (url) span.style.backgroundImage = `url("${url}")`;
+      else span.textContent = '·';
+      return span;
+    }
+
+    function renderSymbols(mode) {
+      for (const name of modes) document.getElementById(name).classList.remove('chosen');
+      document.getElementById(mode).classList.add('chosen');
+      const codes = mode === 'symbolsSpecial' ? SPECIAL_CODES.filter(code=>LCD_SUPPORTED.has(code)) :
+                    mode === 'symbolsExtended' ? Array.from({length: 128},(_,i)=>i+128).filter(code=>LCD_SUPPORTED.has(code)) :
+                    Array.from({length: 224},(_,i)=>i+32).filter(code=>LCD_SUPPORTED.has(code));
+      grid.replaceChildren();
+      for (const code of codes) {
+        const tile = document.createElement('button');
+        tile.type = 'button'; tile.className = 'symbol-tile';
+        tile.setAttribute('aria-label', 'Insert LCD code ' + code.toString(16).toUpperCase());
+        tile.appendChild(makeGlyph(code));
+        const label = document.createElement('span');
+        label.className = 'symbol-code';
+        label.textContent = '0x' + code.toString(16).toUpperCase().padStart(2,'0');
+        tile.appendChild(label);
+        tile.addEventListener('click', () => insertSymbol(code));
+        grid.appendChild(tile);
+      }
+    }
+    modes.forEach(name => document.getElementById(name).addEventListener('click',()=>renderSymbols(name)));
+    renderSymbols('symbolsSpecial');
+
+    let lastCaret = null;
+    function rememberCaret() {
+      const sel = window.getSelection();
+      if (sel.rangeCount && messageInput.contains(sel.anchorNode)) lastCaret = sel.getRangeAt(0).cloneRange();
+    }
+    messageInput.addEventListener('keyup', rememberCaret);
+    messageInput.addEventListener('mouseup', rememberCaret);
+    messageInput.addEventListener('touchend', rememberCaret);
+    messageInput.addEventListener('blur', rememberCaret);
+
+    function getMessageTokens() {
+      const tokens=[];
+      function visit(node) {
+        if (node.nodeType === Node.TEXT_NODE) {
+          for (const ch of node.textContent) tokens.push(ch.charCodeAt(0));
+        } else if (node.nodeType === Node.ELEMENT_NODE) {
+          if (node.dataset.code !== undefined) { tokens.push(Number(node.dataset.code)); return; }
+          if (node.tagName === 'BR') {
+            // Browsers add a placeholder BR inside an empty new line.
+            // That placeholder is not a second Enter press.
+            if (node.parentElement && (node.parentElement.tagName === 'DIV' || node.parentElement.tagName === 'P') &&
+                node.parentElement.childNodes.length === 1) return;
+            tokens.push(10); return;
+          }
+          const isBlock = node !== messageInput && (node.tagName === 'DIV' || node.tagName === 'P');
+          if (isBlock && tokens.length && tokens[tokens.length-1] !== 10) tokens.push(10);
+          for (const child of node.childNodes) visit(child);
+        }
+      }
+      visit(messageInput);
+      return tokens;
+    }
+
+    function messageIsValid(codes) {
+      if (codes.filter(c=>c!==10).length > 32) return false;
+      const lines = [[]];
+      for (const c of codes) {
+        if (c===10) { if (lines.length===2) return false; lines.push([]); }
+        else { if (c<32 || c>255) return false; lines[lines.length-1].push(c); }
+      }
+      if (lines.length===2 && lines.some(l=>l.length>16)) return false;
+      return true;
+    }
+
+    function updateCounter() {
+      const codes = getMessageTokens();
+      counter.textContent = codes.filter(c=>c!==10).length + ' / 32';
+      return codes;
+    }
+
+    let lastValidHTML = '';
+    messageInput.addEventListener('input', () => {
+      const codes = updateCounter();
+      if (!messageIsValid(codes)) {
+        messageInput.innerHTML = lastValidHTML;
+        const sel = window.getSelection(), range = document.createRange();
+        range.selectNodeContents(messageInput); range.collapse(false);
+        sel.removeAllRanges(); sel.addRange(range);
+      } else lastValidHTML = messageInput.innerHTML;
+      updateCounter(); rememberCaret();
+    });
+
+    function insertSymbol(code) {
+      if (transmitting) return;
+      const before = getMessageTokens();
+      if (before.filter(c=>c!==10).length >= 32) { alert('The LCD only has 32 character positions.'); return; }
+      messageInput.focus({preventScroll:true});
+      const selection = window.getSelection();
+      if (lastCaret) {
+        try { selection.removeAllRanges(); selection.addRange(lastCaret); }
+        catch(e) { lastCaret=null; }
+      }
+      if (!selection.rangeCount || !messageInput.contains(selection.anchorNode)) {
+        const r=document.createRange(); r.selectNodeContents(messageInput); r.collapse(false);
+        selection.removeAllRanges(); selection.addRange(r);
+      }
+      const range=selection.getRangeAt(0);
+      range.deleteContents();
+      const symbol=makeGlyph(code);
+      range.insertNode(symbol);
+      range.setStartAfter(symbol); range.collapse(true);
+      selection.removeAllRanges(); selection.addRange(range);
+      const codes=updateCounter();
+      if (!messageIsValid(codes)) { symbol.remove(); updateCounter(); return; }
+      lastValidHTML=messageInput.innerHTML;
+      rememberCaret();
+    }
+
+    // Insert an actual newline character rather than letting the browser create
+    // nested DIV/BR elements. Those elements behave inconsistently immediately
+    // after an atomic LCD symbol, particularly in mobile contenteditable fields.
+    function insertMessageNewline(event) {
+      if (transmitting) return;
+      event.preventDefault();
+      const selection = window.getSelection();
+      if (!selection.rangeCount || !messageInput.contains(selection.anchorNode)) return;
+      const range = selection.getRangeAt(0);
+      range.deleteContents();
+      const newline = document.createTextNode('\n');
+      range.insertNode(newline);
+      range.setStartAfter(newline);
+      range.collapse(true);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      messageInput.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    messageInput.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.isComposing) insertMessageNewline(event);
+    });
+    // Mobile keyboards may send insertParagraph without a keydown event.
+    messageInput.addEventListener('beforeinput', event => {
+      if (event.inputType === 'insertParagraph' || event.inputType === 'insertLineBreak') {
+        insertMessageNewline(event);
+      }
+    });
+
+    // Preserve normal paste behaviour while excluding unsupported emoji/Unicode.
+    messageInput.addEventListener('paste', event => {
+      event.preventDefault();
+      const pasted=(event.clipboardData.getData('text/plain')||'').replace(/\r/g,'');
+      const safe=[...pasted].filter(c=>c==='\n' || (c.charCodeAt(0)>=32 && c.charCodeAt(0)<=126)).join('');
+      document.execCommand('insertText',false,safe);
     });
 
     document.addEventListener('touchmove', event => {
@@ -228,28 +430,19 @@
 
     async function transmit() {
       if (transmitting) return;
-      const message = messageInput.value;
-      if (!message) return;
-      // Only printable ASCII and a single line-feed are supported by the receiver.
-      // ASCII kaomoji (e.g. ^_^) work; Unicode emoji and decorative faces do not.
-      if ([...message].some(c => c !== '\n' && (c.charCodeAt(0) < 32 || c.charCodeAt(0) > 126))) {
-        alert('Only standard ASCII characters are supported. Emoji and non-ASCII kaomoji cannot be sent.');
-        return;
-      }
-      const lines = message.split('\n');
-      if (lines.length > 2 ||
-          (lines.length === 2 && (lines[0].length > 16 || lines[1].length > 16)) ||
-          message.replace(/\n/g, '').length > 32) {
-        alert('The LCD supports two rows of 16 characters. You can press Enter once.');
+      const codes = getMessageTokens();
+      if (!codes.length) return;
+      if (!messageIsValid(codes)) {
+        alert('Use up to 32 LCD characters across two rows, with at most one newline.');
         return;
       }
       beginTransmission();
       await countdown();
       if (transmitting) await sendBit('0', INITIAL_BLACK_TIME);
       if (transmitting) await sendSequence('01010', PREAMBLE_TIME);
-      for (const character of message) {
+      for (const code of codes) {
         if (!transmitting) break;
-        await sendCharacter(character);
+        await sendCharacter(String.fromCharCode(code));
       }
       if (transmitting) await sendCharacter('\x00'); // end marker
       finishTransmission();
