@@ -12,14 +12,14 @@
     body { background: #030812; color: #e8f5ff; font-family: Arial, Helvetica, sans-serif; -webkit-text-size-adjust: 100%; }
     body.flashing { background: #000; }
     body.flashing .app { display: none; }
-    .app { position: relative; min-height: 100dvh; overflow: hidden; background: radial-gradient(ellipse 62% 35% at 50% 30%, #0a1b37 0%, #030812 74%); padding: 40px 18px 34px; }
+    .app { position: relative; min-height: 100svh; overflow: hidden; background: radial-gradient(ellipse 62% 35% at 50% 30%, #0a1b37 0%, #030812 74%); padding: 40px 18px 34px; }
     .app::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .23; background-image: linear-gradient(#12558a22 1px,transparent 1px),linear-gradient(90deg,#12558a22 1px,transparent 1px); background-size: 36px 36px; mask-image: linear-gradient(to bottom,transparent 4%,black 42%,transparent 90%); }
-    .frame { position: relative; width: min(100%, 900px); min-height: min(720px, calc(100dvh - 80px)); margin: auto; padding: 48px clamp(12px,4vw,45px) 36px; border: 1px solid #17527a; clip-path: polygon(24px 0,calc(100% - 24px) 0,100% 24px,100% calc(100% - 24px),calc(100% - 24px) 100%,24px 100%,0 calc(100% - 24px),0 24px); background: linear-gradient(135deg,#06152a88,#02071044); box-shadow: inset 0 0 45px #0a67a51e; }
+    .frame { position: relative; display: flex; flex-direction: column; width: min(100%, 900px); min-height: min(720px, calc(100svh - 80px)); margin: auto; padding: 48px clamp(12px,4vw,45px) 36px; border: 1px solid #17527a; clip-path: polygon(24px 0,calc(100% - 24px) 0,100% 24px,100% calc(100% - 24px),calc(100% - 24px) 100%,24px 100%,0 calc(100% - 24px),0 24px); background: linear-gradient(135deg,#06152a88,#02071044); box-shadow: inset 0 0 45px #0a67a51e; }
     .corner { position: absolute; width: 54px; height: 54px; pointer-events: none; border-color: #31c5ff; border-style: solid; filter: drop-shadow(0 0 7px #149aff88); }
     .tl { top: 0; left: 0; border-width: 2px 0 0 2px; } .tr { top: 0; right: 0; border-width: 2px 2px 0 0; }
     .bl { bottom: 0; left: 0; border-width: 0 0 2px 2px; } .br { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
     h1 { margin: 2px 0 9px; text-align: center; font-weight: 800; font-size: clamp(29px, 7vw, 60px); letter-spacing: .12em; line-height: 1.15; text-shadow: 0 0 18px #1989ff99,0 0 2px #fff; }
-    .version-tag { position: absolute; right: 24px; bottom: 12px; margin: 0; color: #8793a3; font-size: 11px; font-weight: 400; letter-spacing: .03em; }
+    .version-tag { width: min(100%, 900px); margin: 22px auto 0; padding: 0 10px 8px; text-align: right; color: #8793a3; font-size: 11px; font-weight: 400; letter-spacing: .03em; }
     .subtitle { margin: 0; color: #a9d6f5; text-align: center; text-transform: uppercase; font-size: clamp(9px, 1.8vw, 12px); letter-spacing: .34em; }
     .wave { display: block; width: min(100%, 560px); height: 126px; margin: 12px auto 20px; overflow: visible; }
     .wave-grid { stroke: #2e91cd; stroke-width: .7; opacity: .18; }
@@ -59,7 +59,7 @@
     .operation-button { display: none; position: fixed; z-index: 11; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 30px); padding: 12px 17px; border: 1px solid #59c8ff; border-radius: 9px; background: #08346d; color: white; font-size: 14px; }
     #stopButton { top: 14px; background: #a41f34; border-color: #f16a7f; }
     #skipButton { top: 160px; } #skipThreeButton { top: 215px; }
-    @media(max-width: 520px) { .app { padding: 15px 10px; } .frame { min-height: calc(100dvh - 30px); padding: 40px 13px 28px; } .wave { height: 100px; margin: 9px auto 18px; } .panel { padding: 18px 15px; } h1 { letter-spacing: .08em; } .subtitle { letter-spacing: .19em; } #sendButton { margin-top: 22px; } }
+    @media(max-width: 520px) { .app { padding: 15px 10px; } .frame { min-height: calc(100svh - 30px); padding: 40px 13px 28px; } .wave { height: 100px; margin: 9px auto 18px; } .panel { padding: 18px 15px; } h1 { letter-spacing: .08em; } .subtitle { letter-spacing: .19em; } #sendButton { margin-top: 22px; } }
     @media(prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
   </style>
 </head>
@@ -101,8 +101,8 @@
         </div>
       </details>
       <p class="note">Place your phone screen over the receiver before transmitting.</p>
-      <p class="version-tag">Version 2.0</p>
     </div>
+    <p class="version-tag">Version 2.0</p>
   </main>
 
   <div id="countdown"></div>
@@ -196,6 +196,19 @@
     }
     modes.forEach(name => document.getElementById(name).addEventListener('click',()=>renderSymbols(name)));
     renderSymbols('symbolsSpecial');
+    // Mobile: dismiss the keyboard BEFORE the symbol tile receives its click.
+    // In particular, blur the editor on touchstart (Safari/iOS) or pointerdown
+    // (Chrome/Android) so inserting DOM nodes cannot reactivate the keyboard.
+    // These listeners do not cancel touch scrolling within the symbol grid.
+    function dismissKeyboardForSymbol(event) {
+      if (!event.target.closest('.symbol-tile')) return;
+      if (document.activeElement === messageInput) {
+        rememberCaret();
+        messageInput.blur();
+      }
+    }
+    grid.addEventListener('pointerdown', dismissKeyboardForSymbol, { passive: true });
+    grid.addEventListener('touchstart', dismissKeyboardForSymbol, { passive: true });
 
     let lastCaret = null;
     function rememberCaret() {
@@ -268,38 +281,40 @@
       if (transmitting) return;
       const before = getMessageTokens();
       if (before.filter(c=>c!==10).length >= 32) { alert('The LCD only has 32 character positions.'); return; }
-      // Keep the editor unfocused: focusing contenteditable opens the
-      // on-screen keyboard on mobile. A saved DOM Range is enough to insert.
-      const selection = window.getSelection();
-      if (lastCaret) {
-        try { selection.removeAllRanges(); selection.addRange(lastCaret); }
-        catch(e) { lastCaret=null; }
+
+      // Save the insertion point before dismissing the phone keyboard.
+      // Crucially, do NOT call selection.addRange() here: on mobile it can
+      // focus a contenteditable editor and reopen the virtual keyboard.
+      if (document.activeElement === messageInput) {
+        rememberCaret();
+        messageInput.blur();
       }
-      if (!selection.rangeCount || !messageInput.contains(selection.anchorNode)) {
-        const r=document.createRange(); r.selectNodeContents(messageInput); r.collapse(false);
-        selection.removeAllRanges(); selection.addRange(r);
+      let range = null;
+      if (lastCaret && messageInput.contains(lastCaret.startContainer)) {
+        try { range = lastCaret.cloneRange(); } catch (e) { range = null; }
       }
-      const range=selection.getRangeAt(0);
+      if (!range) {
+        range = document.createRange();
+        range.selectNodeContents(messageInput);
+        range.collapse(false);
+      }
       range.deleteContents();
-      const symbol=makeGlyph(code);
-      // iOS/Android browsers often hide the insertion caret immediately after
-      // a contenteditable=false inline element. Give the caret a real text node.
-      const caretAnchor=document.createTextNode('\u200B');
-      const fragment=document.createDocumentFragment();
+      const symbol = makeGlyph(code);
+      const caretAnchor = document.createTextNode('\u200B');
+      const fragment = document.createDocumentFragment();
       fragment.append(symbol, caretAnchor);
       range.insertNode(fragment);
-      range.setStart(caretAnchor, 1); range.collapse(true);
-      selection.removeAllRanges(); selection.addRange(range);
-      const codes=updateCounter();
+      range.setStart(caretAnchor, 1);
+      range.collapse(true);
+
+      const codes = updateCounter();
       if (!messageIsValid(codes)) {
         symbol.remove(); caretAnchor.remove(); updateCounter(); return;
       }
-      lastValidHTML=messageInput.innerHTML;
-      rememberCaret();
-      // Preserve the insertion point for the next symbol without refocusing
-      // the message field (which would reopen the mobile keyboard).
-      // Typing is still available when the user deliberately taps the editor.
-
+      lastValidHTML = messageInput.innerHTML;
+      // Store the cursor position without creating a live browser selection.
+      // The user can tap the box normally to bring back the keyboard.
+      lastCaret = range.cloneRange();
     }
 
     // A real BR forces a visible second line, even after an atomic symbol.
