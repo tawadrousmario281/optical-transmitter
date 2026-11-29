@@ -37,6 +37,7 @@
     #clearButton { display: block; width: min(100%,290px); margin: 12px auto 0; padding: 13px 12px; background: linear-gradient(180deg,#411526,#230c17); color: #ffc6d0; border: 1px solid #e1647b; border-radius: 11px; font-size: 13px; font-weight: 700; letter-spacing: .12em; box-shadow: 0 0 13px #d8314d24; }
     #clearButton:active { transform: translateY(1px); }
     .note { margin: 18px auto 0; max-width: 400px; color: #7895af; text-align: center; font-size: 12px; line-height: 1.5; }
+    .format-note { margin: 11px 0 0; color: #91a9c8; font-size: 11px; line-height: 1.6; text-align: center; }
     #countdown { display: none; position: fixed; z-index: 10; top: 82px; left: 0; width: 100%; color: #9da3b0; text-align: center; font-size: 54px; font-weight: 800; }
     .operation-button { display: none; position: fixed; z-index: 11; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 30px); padding: 12px 17px; border: 1px solid #59c8ff; border-radius: 9px; background: #08346d; color: white; font-size: 14px; }
     #stopButton { top: 14px; background: #a41f34; border-color: #f16a7f; }
@@ -64,7 +65,8 @@
       </svg>
       <section class="panel">
         <div class="field-heading"><label for="message">MESSAGE</label><span class="count" id="counter">0 / 32</span></div>
-        <textarea id="message" maxlength="32" placeholder="Enter your message..." spellcheck="false" autocorrect="off" autocomplete="off"></textarea>
+        <textarea id="message" maxlength="33" rows="2" placeholder="Enter your message..." spellcheck="false" autocorrect="off" autocomplete="off"></textarea>
+        <p class="format-note">Note: No emojis are allowed and you can write up to 16 characters on two separate lines</p>
         <button id="sendButton" onclick="transmit()">▶ &nbsp; SEND MESSAGE</button>
         <button id="calibrateButton" onclick="autoCalibrate()">◎ &nbsp; CALIBRATE SENSOR</button>
         <button id="clearButton" onclick="clearDisplay()">✕ &nbsp; CLEAR DISPLAY</button>
@@ -99,8 +101,19 @@
     const skipButton = document.getElementById('skipButton');
     const skipThreeButton = document.getElementById('skipThreeButton');
 
+    // Preserve normal automatic 16+16 LCD wrapping, but allow one explicit newline.
     messageInput.addEventListener('input', () => {
-      counter.textContent = messageInput.value.length + ' / 32';
+      const original = messageInput.value.replace(/\r/g, '');
+      const parts = original.split('\n');
+      let formatted;
+      if (parts.length > 1) {
+        // Extra Enter presses are ignored; explicit rows are at most 16 chars.
+        formatted = parts[0].slice(0, 16) + '\n' + parts.slice(1).join('').slice(0, 16);
+      } else {
+        formatted = original.slice(0, 32);
+      }
+      if (messageInput.value !== formatted) messageInput.value = formatted;
+      counter.textContent = formatted.replace(/\n/g, '').length + ' / 32';
     });
 
     document.addEventListener('touchmove', event => {
@@ -217,8 +230,17 @@
       if (transmitting) return;
       const message = messageInput.value;
       if (!message) return;
-      if ([...message].some(c => c.charCodeAt(0) > 127 || c.charCodeAt(0) === 0)) {
-        alert('Use ordinary ASCII characters only.');
+      // Only printable ASCII and a single line-feed are supported by the receiver.
+      // ASCII kaomoji (e.g. ^_^) work; Unicode emoji and decorative faces do not.
+      if ([...message].some(c => c !== '\n' && (c.charCodeAt(0) < 32 || c.charCodeAt(0) > 126))) {
+        alert('Only standard ASCII characters are supported. Emoji and non-ASCII kaomoji cannot be sent.');
+        return;
+      }
+      const lines = message.split('\n');
+      if (lines.length > 2 ||
+          (lines.length === 2 && (lines[0].length > 16 || lines[1].length > 16)) ||
+          message.replace(/\n/g, '').length > 32) {
+        alert('The LCD supports two rows of 16 characters. You can press Enter once.');
         return;
       }
       beginTransmission();
