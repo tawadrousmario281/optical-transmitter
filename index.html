@@ -300,10 +300,12 @@
           if (node.tagName === 'BR') {
             // Explicit message line breaks must always count as a newline.
             if (node.dataset.messageBreak === 'true') { tokens.push(10); return; }
-            // Browsers add a placeholder BR inside an empty new line.
-            // That placeholder is not a second Enter press.
-            if (node.parentElement && (node.parentElement.tagName === 'DIV' || node.parentElement.tagName === 'P') &&
-                node.parentElement.childNodes.length === 1) return;
+            // Browsers add a placeholder BR to an otherwise empty editor
+            // after Select All + Delete. It is not an actual newline.
+            if (node.parentElement &&
+                (node.parentElement === messageInput || node.parentElement.tagName === 'DIV' || node.parentElement.tagName === 'P') &&
+                [...node.parentElement.childNodes].every(sibling => sibling === node ||
+                  (sibling.nodeType === Node.TEXT_NODE && !sibling.textContent.replace(/\u200B/g, '')))) return;
             tokens.push(10); return;
           }
           const isBlock = node !== messageInput && (node.tagName === 'DIV' || node.tagName === 'P');
@@ -340,8 +342,27 @@
         const sel = window.getSelection(), range = document.createRange();
         range.selectNodeContents(messageInput); range.collapse(false);
         sel.removeAllRanges(); sel.addRange(range);
-      } else lastValidHTML = messageInput.innerHTML;
-      updateCounter(); rememberCaret();
+      } else if (codes.length === 0) {
+        // Select-all + Delete can leave empty spans/BRs and an old selection
+        // behind. Reset the editor to a genuinely empty, collapsed caret.
+        messageInput.replaceChildren();
+        lastValidHTML = '';
+        lastCaret = null;
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        if (document.activeElement === messageInput) {
+          const caret = document.createRange();
+          caret.selectNodeContents(messageInput);
+          caret.collapse(true);
+          sel.addRange(caret);
+          lastCaret = caret.cloneRange();
+        }
+      } else {
+        lastValidHTML = messageInput.innerHTML;
+      }
+      updateCounter();
+      rememberCaret();
+      paintSymbolSelection();
     });
 
     function insertSymbol(code) {
@@ -379,9 +400,13 @@
         symbol.remove(); caretAnchor.remove(); updateCounter(); return;
       }
       lastValidHTML = messageInput.innerHTML;
-      // Store the cursor position without creating a live browser selection.
-      // The user can tap the box normally to bring back the keyboard.
+      // The picker must not leave the editor's old select-all highlight active.
+      // Store only a collapsed insertion point, not a live browser selection;
+      // restoring a live selection here could summon the mobile keyboard.
       lastCaret = range.cloneRange();
+      const browserSelection = window.getSelection();
+      browserSelection.removeAllRanges();
+      paintSymbolSelection();
     }
 
     // A real BR forces a visible second line, even after an atomic symbol.
