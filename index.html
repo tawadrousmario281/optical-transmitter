@@ -273,6 +273,9 @@
     }
     document.addEventListener('selectionchange', paintSymbolSelection);
     messageInput.addEventListener('pointerup', event => {
+      // On touch devices, the browser must own selection handles and long-press.
+      // Forcing a custom Range on pointerup interrupts mobile highlight/delete.
+      if (event.pointerType !== 'mouse') return;
       const glyph = event.target.closest('.lcd-glyph[data-code]');
       if (!glyph || !messageInput.contains(glyph)) return;
       const selection = window.getSelection();
@@ -343,19 +346,30 @@
         range.selectNodeContents(messageInput); range.collapse(false);
         sel.removeAllRanges(); sel.addRange(range);
       } else if (codes.length === 0) {
-        // Select-all + Delete can leave empty spans/BRs and an old selection
-        // behind. Reset the editor to a genuinely empty, collapsed caret.
-        messageInput.replaceChildren();
         lastValidHTML = '';
-        lastCaret = null;
-        const sel = window.getSelection();
-        sel.removeAllRanges();
-        if (document.activeElement === messageInput) {
-          const caret = document.createRange();
-          caret.selectNodeContents(messageInput);
-          caret.collapse(true);
-          sel.addRange(caret);
-          lastCaret = caret.cloneRange();
+        // Never replace the editor DOM or reset its selection during a mobile
+        // keyboard's input event. Android/iOS still need that native editing
+        // position to complete selection deletion and subsequent Backspace.
+        // Desktop keeps the existing cleanup for Select All + Delete.
+        if (window.matchMedia('(pointer: coarse)').matches) {
+          const sel = window.getSelection();
+          if (sel.rangeCount && messageInput.contains(sel.anchorNode) && sel.isCollapsed) {
+            lastCaret = sel.getRangeAt(0).cloneRange();
+          } else {
+            lastCaret = null;
+          }
+        } else {
+          messageInput.replaceChildren();
+          lastCaret = null;
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          if (document.activeElement === messageInput) {
+            const caret = document.createRange();
+            caret.selectNodeContents(messageInput);
+            caret.collapse(true);
+            sel.addRange(caret);
+            lastCaret = caret.cloneRange();
+          }
         }
       } else {
         lastValidHTML = messageInput.innerHTML;
@@ -368,6 +382,12 @@
     function insertSymbol(code) {
       if (transmitting) return;
       const before = getMessageTokens();
+      // Remove empty native-editor placeholders only when the user has moved
+      // outside the editor to pick a symbol; not during mobile keyboard input.
+      if (before.length === 0 && messageInput.childNodes.length) {
+        messageInput.replaceChildren();
+        lastCaret = null;
+      }
       if (before.filter(c=>c!==10).length >= 32) { alert('The LCD only has 32 character positions.'); return; }
 
       // Save the insertion point before dismissing the phone keyboard.
