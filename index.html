@@ -39,6 +39,9 @@
     #message .lcd-glyph { -webkit-user-select: text; user-select: text; }
     #message .lcd-glyph.lcd-selected { background-color: #257dc2; border-color: #94eaff; box-shadow: 0 0 0 2px #55c9ff77; }
     #message ::selection { background: #287caf; color: white; }
+    .mobile-edit-tools { display: none; gap: 9px; align-items: center; margin: 9px 0 0; }
+    .mobile-edit-tools button { padding: 8px 11px; border: 1px solid #245f90; background: #0b2442; border-radius: 8px; color: #cdeeff; font-size: 12px; }
+    @media (pointer: coarse) { .mobile-edit-tools { display: flex; } }
     .symbol-guide { width: min(100%, 630px); margin: 18px auto 0; border: 1px solid #24517a; border-radius: 14px; background: #071427e6; }
     .symbol-guide summary { cursor: pointer; padding: 16px; font-size: 13px; letter-spacing: .12em; font-weight: 700; color: #b7eaff; }
     .symbol-body { padding: 0 13px 15px; }
@@ -90,6 +93,7 @@
       <section class="panel">
         <div class="field-heading"><label for="message">MESSAGE</label><span class="count" id="counter">0 / 32</span></div>
         <div id="message" contenteditable="true" role="textbox" aria-label="Message" aria-multiline="true" data-placeholder="Enter your message..." spellcheck="false" autocorrect="off" autocomplete="off"></div>
+        <div class="mobile-edit-tools" aria-label="Mobile message editing"><button type="button" id="mobileSelectAll">Select all</button><button type="button" id="mobileDeleteSelection">Delete selection</button></div>
         <p class="format-note">Note: No modern emojis. Up to 16 characters on each of two lines. Choose supported LCD symbols below.</p>
         <button id="sendButton" onclick="transmit()">▶ &nbsp; SEND MESSAGE</button>
         <button id="calibrateButton" onclick="autoCalibrate()">◎ &nbsp; CALIBRATE SENSOR</button>
@@ -272,6 +276,53 @@
       }
     }
     document.addEventListener('selectionchange', paintSymbolSelection);
+    // Mobile OS selection handles often fail around contenteditable=false glyphs.
+    // Provide a reliable, explicit selection that remains inside the editor.
+    function selectEntireMessage() {
+      const sel = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(messageInput);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      paintSymbolSelection();
+      // Do not focus(): that would summon the mobile keyboard.
+    }
+    function deleteMessageSelection() {
+      const sel = window.getSelection();
+      if (!sel.rangeCount) return false;
+      const range = sel.getRangeAt(0);
+      if (sel.isCollapsed || !messageInput.contains(range.commonAncestorContainer)) return false;
+      range.deleteContents();
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      // Remove only placeholder nodes left in an otherwise empty editor.
+      if (getMessageTokens().length === 0) {
+        messageInput.replaceChildren();
+        const empty = document.createRange();
+        empty.selectNodeContents(messageInput);
+        empty.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(empty);
+        lastCaret = empty.cloneRange();
+      } else lastCaret = range.cloneRange();
+      lastValidHTML = messageInput.innerHTML;
+      updateCounter();
+      paintSymbolSelection();
+      return true;
+    }
+    for (const id of ['mobileSelectAll','mobileDeleteSelection']) {
+      const button = document.getElementById(id);
+      button.addEventListener('pointerdown', e => {
+        // Do not let the button steal native editor selection/focus on touch.
+        if (e.cancelable) e.preventDefault();
+      });
+      button.addEventListener('click', e => {
+        e.preventDefault();
+        if (id === 'mobileSelectAll') selectEntireMessage();
+        else deleteMessageSelection();
+      });
+    }
     messageInput.addEventListener('pointerup', event => {
       // On touch devices, the browser must own selection handles and long-press.
       // Forcing a custom Range on pointerup interrupts mobile highlight/delete.
@@ -510,6 +561,13 @@
     });
     // Mobile keyboards may send insertParagraph without a keydown event.
     messageInput.addEventListener('beforeinput', event => {
+      if (event.inputType.startsWith('delete') &&
+          !window.getSelection().isCollapsed && !event.isComposing) {
+        if (deleteMessageSelection()) {
+          event.preventDefault();
+          return;
+        }
+      }
       if (event.inputType === 'deleteContentBackward' || event.inputType === 'deleteWordBackward' || event.inputType === 'deleteSoftLineBackward') {
         backspaceAcrossAtom(event);
       }
