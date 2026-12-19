@@ -71,6 +71,41 @@
     #skipButton { top: 160px; } #skipThreeButton { top: 215px; }
     @media(max-width: 520px) { .app { padding: 15px 10px; } .frame { min-height: calc(100svh - 30px); padding: 40px 13px 28px; } .wave { height: 100px; margin: 9px auto 18px; } .panel { padding: 18px 15px; } h1 { letter-spacing: .08em; } .subtitle { letter-spacing: .19em; } #sendButton { margin-top: 22px; } }
     @media(prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+    /* Pixel-art editor: an ADDITION to the original Optical Link page. */
+    .art-panel { width:min(100%,630px); margin:18px auto 0; padding:clamp(16px,3vw,26px); border:1px solid #248acc; border-radius:18px; background:linear-gradient(145deg,#061326ee,#06101fee); }
+    .art-panel h2 { margin:0 0 7px; font-size:17px; letter-spacing:.12em; color:#d6f3ff; }
+    .art-help { font-size:12px; line-height:1.55; color:#9fb9d0; margin:7px 0 12px; }
+    .art-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:12px 0; }
+    .art-toolbar button { border:1px solid #347ba8; border-radius:9px; background:#0d2949; color:#dcefff; padding:10px 12px; font-size:12px; font-weight:700; }
+    .art-toolbar button.active { background:#175b91; border-color:#8be5ff; box-shadow:inset 0 0 8px #40b8ff35; }
+    .art-toolbar .danger { border-color:#b55e6b; background:#351522; }
+    .art-toolbar .art-send { width:100%; padding:14px 12px; background:linear-gradient(180deg,#1867bf,#06346f); border:2px solid #55d9ff; font-size:14px; letter-spacing:.08em; }
+    .art-toolbar button:disabled { opacity:.45; cursor:not-allowed; }
+    .art-import { margin: 12px 0 17px; padding:14px; border:1px solid #347ba8; border-radius:12px; background:#091d33; }
+    .art-import[hidden] { display:none; }
+    .art-import label { display:block; font-size:12px; font-weight:700; color:#cdeaff; margin-bottom:8px; }
+    .art-import textarea { display:block; width:100%; min-height:94px; resize:vertical; padding:12px; color:#ecf8ff; background:#071529; border:1px solid #326b96; border-radius:8px; font:13px/1.5 monospace; }
+    .art-import textarea:focus { outline:2px solid #40bfff; outline-offset:1px; }
+    .art-import-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+    .art-import-actions button { padding:10px 13px; border:1px solid #4c9ed0; border-radius:8px; background:#123e68; color:#ecf8ff; font-weight:700; }
+    .art-zoom { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12px; color:#c7eafa; }
+    .art-zoom input { width:100px; accent-color:#39ccff; }
+    .art-zoom button { border:1px solid #347ba8; border-radius:9px; background:#0d2949; color:#dcefff; padding:9px 11px; font-size:12px; font-weight:700; }
+    .art-zoom button.active { background:#175b91; border-color:#8be5ff; box-shadow:inset 0 0 8px #40b8ff35; }
+    .art-preview-title { margin:16px 0 9px; font-size:12px; font-weight:700; letter-spacing:.08em; color:#cce7fb; }
+    .art-share-bottom { margin-top:18px; padding-top:14px; border-top:1px solid #254a67; }
+    .art-share-bottom button { flex:1; min-width:120px; }
+    .art-share-bottom #artCopy.copied { border-color:#70e6b6; color:#9af5cf; background:#104b43; }
+    .art-stage { width:100%; overflow:auto; border:1px solid #33678a; background:#071526; border-radius:11px; padding:10px; max-height:370px; overscroll-behavior:contain; }
+    #pixelCanvas { display:block; image-rendering:pixelated; touch-action:none; cursor:crosshair; background:#c2e8ff; max-width:none; }
+    .art-preview-wrap { overflow:hidden; border:6px solid #13283d; border-radius:9px; background:#80cffb; }
+    #pixelPreview { display:block; width:100%; height:auto; image-rendering:pixelated; }
+    .art-status { font-size:12px; line-height:1.5; margin:9px 0 0; color:#c9def0; }
+    .art-status.error { color:#ff9aa9; } .art-status.ok { color:#8ef0bd; }
+    .art-meter { font-weight:700; }
+    .art-micro { color:#8ca6be; font-size:11px; line-height:1.5; }
+    @media(max-width:520px){.art-stage{max-height:340px}.art-toolbar button{padding:11px 10px}}
   </style>
 </head>
 <body>
@@ -111,9 +146,47 @@
           <div class="symbol-grid" id="symbolGrid"></div>
         </div>
       </details>
+
+      <section class="art-panel" aria-label="Pixel art editor">
+        <h2>▦ &nbsp; PIXEL ART STUDIO</h2>
+        <div class="art-toolbar" aria-label="Drawing tools">
+          <button type="button" class="active" id="artDraw">✎ Draw</button>
+          <button type="button" id="artErase">▧ Eraser</button>
+          <button type="button" id="artUndo">↶ Undo</button>
+          <button type="button" id="artRedo">↷ Redo</button>
+          <button type="button" class="danger" id="artClear">✕ Clear All</button>
+        </div>
+        <div class="art-zoom">
+          <strong>Zoom</strong>
+          <button type="button" id="artZoomOut" aria-label="Zoom out">−</button>
+          <input type="range" id="artZoom" min="5" max="32" step="1" value="14" aria-label="Pixel size">
+          <button type="button" id="artZoomIn" aria-label="Zoom in">+</button>
+          <button type="button" id="artFit">Fit width</button>
+          <span id="artZoomValue">14 px</span>
+          <button type="button" id="artPan" class="art-pan">✥ Pan</button>
+        </div>
+        <div class="art-stage" id="artStage"><canvas id="pixelCanvas" width="1120" height="224" aria-label="80 columns by 16 rows editable pixel art canvas"></canvas></div>
+        <p class="art-preview-title">REAL LCD PREVIEW</p>
+        <div class="art-preview-wrap"><canvas id="pixelPreview" width="800" height="160" aria-label="Full LCD preview"></canvas></div>
+        <p class="art-status" id="artCapacity">Checking LCD compatibility…</p>
+        <div class="art-toolbar"><button type="button" class="art-send" id="artTransmit">▶ &nbsp; SEND DRAWING</button></div>
+        <p class="art-status" id="artStatus" role="status">Ready.</p>
+        <div class="art-toolbar art-share-bottom" aria-label="Copy and paste drawings">
+          <button type="button" id="artCopy">⧉ Copy Design</button>
+          <button type="button" id="artPaste">▣ Paste Design</button>
+        </div>
+        <div class="art-import" id="artImportPanel" hidden>
+          <label for="artImportCode">DESIGN CODE</label>
+          <textarea id="artImportCode" placeholder="Paste design code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+          <div class="art-import-actions">
+            <button type="button" id="artLoadDesign">✓ Load onto Canvas</button>
+            <button type="button" id="artCancelImport">Cancel</button>
+          </div>
+        </div>
+      </section>
       <p class="note">Place your phone screen over the receiver before transmitting.</p>
     </div>
-    <p class="version-tag">Version 2.0</p>
+    <p class="version-tag">Version 2.6 — Pixel Art</p>
   </main>
 
   <div id="countdown"></div>
@@ -797,6 +870,208 @@
       if (transmitting) await sendCharacter('\x00'); // end marker
       finishTransmission();
     }
+
+    // === Pixel Art Studio: independent of legacy text message / calibration path ===
+    (() => {
+      const W=80,H=16;
+      const pix=new Uint8Array(W*H);
+      const canvas=document.getElementById('pixelCanvas'),ctx=canvas.getContext('2d');
+      const preview=document.getElementById('pixelPreview'),pctx=preview.getContext('2d');
+      const stage=document.getElementById('artStage');
+      const $=id=>document.getElementById(id);
+      let px=14,tool='draw',dragging=false,lastPoint=null,undo=[],redo=[],panStart=null,session=0;
+      const blank=()=>new Uint8Array(W*H);
+      function index(x,y){return y*W+x;}
+      function tiles(){
+        const defs=[],ids=new Map(),cells=[];
+        for(let cy=0;cy<2;cy++)for(let cx=0;cx<16;cx++){
+          const rows=[];
+          for(let ry=0;ry<8;ry++){
+            let v=0;
+            for(let rx=0;rx<5;rx++)v=(v<<1)|pix[index(cx*5+rx,cy*8+ry)];
+            rows.push(v);
+          }
+          if(rows.every(v=>v===0)){cells.push(255);continue;}
+          const key=rows.join(',');
+          if(!ids.has(key)){ids.set(key,defs.length);defs.push(rows);}
+          cells.push(ids.get(key));
+        }
+        return {defs,cells};
+      }
+      function drawCanvas(target,unit,grid){
+        target.canvas.width=W*unit;target.canvas.height=H*unit;
+        target.fillStyle='#bae6ff';target.fillRect(0,0,W*unit,H*unit);
+        target.fillStyle='#061729';
+        for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(pix[index(x,y)])target.fillRect(x*unit,y*unit,unit,unit);
+        if(grid){
+          for(let x=1;x<W;x++){
+            target.beginPath();target.strokeStyle=x%5===0?'#347096':'#82b2ca';target.lineWidth=x%5===0?2:0.65;
+            target.moveTo(x*unit,0);target.lineTo(x*unit,H*unit);target.stroke();
+          }
+          for(let y=1;y<H;y++){
+            target.beginPath();target.strokeStyle=y%8===0?'#347096':'#82b2ca';target.lineWidth=y%8===0?2:0.65;
+            target.moveTo(0,y*unit);target.lineTo(W*unit,y*unit);target.stroke();
+          }
+        }
+      }
+      function refresh(){
+        drawCanvas(ctx,px,true);
+        drawCanvas(pctx,10,false);
+        const data=tiles(),n=data.defs.length;
+        $('artCapacity').textContent=`${n} / 8 unique custom LCD tiles · ${data.cells.filter(c=>c!==255).length} / 32 occupied character cells. `+(n<=8?'Drawing is sendable.':'Too many distinct tiles: simplify the drawing or repeat 5×8 patterns.');
+        $('artCapacity').className='art-status '+(n<=8?'ok':'error');
+        $('artTransmit').disabled=n>8||transmitting;
+        $('artZoomValue').textContent=px+' px';
+        $('artUndo').disabled=undo.length===0;
+        $('artRedo').disabled=redo.length===0;
+      }
+      function snapshot(){undo.push(pix.slice());if(undo.length>30)undo.shift();redo.length=0;}
+      function setTool(t){tool=t;for(const t2 of ['Draw','Erase','Pan'])$('art'+t2).classList.toggle('active',t===t2.toLowerCase());canvas.style.cursor=t==='pan'?'grab':'crosshair';}
+      $('artDraw').onclick=()=>setTool('draw');
+      $('artErase').onclick=()=>setTool('erase');
+      $('artPan').onclick=()=>setTool('pan');
+      $('artUndo').onclick=()=>{if(!undo.length)return;redo.push(pix.slice());pix.set(undo.pop());refresh();};
+      $('artRedo').onclick=()=>{if(!redo.length)return;undo.push(pix.slice());if(undo.length>30)undo.shift();pix.set(redo.pop());refresh();};
+      $('artClear').onclick=()=>{snapshot();pix.fill(0);refresh();};
+
+      // Exactly 80×16 monochrome pixels = 160 bytes. Compact, URL-safe Base64
+      // means the design can be copied into any messaging app without hosting.
+      const DESIGN_PREFIX='OLART1:';
+      function encodeDesign(){
+        const bytes=new Uint8Array(160);
+        for(let i=0;i<pix.length;i++) if(pix[i])bytes[i>>3]|=1<<(7-(i&7));
+        let binary='';for(const b of bytes)binary+=String.fromCharCode(b);
+        return DESIGN_PREFIX+btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+      }
+      function decodeDesign(text){
+        // Accept a raw code or one embedded in a larger shared message.
+        const match=String(text).match(/OLART1:([A-Za-z0-9_-]{214})/);
+        if(!match)throw new Error('No valid Optical Link design code found.');
+        let b64=match[1].replace(/-/g,'+').replace(/_/g,'/');
+        b64+='='.repeat((4-b64.length%4)%4);
+        const binary=atob(b64);
+        if(binary.length!==160)throw new Error('Incorrect drawing size.');
+        const result=new Uint8Array(1280);
+        for(let i=0;i<1280;i++)result[i]=(binary.charCodeAt(i>>3)>>(7-(i&7)))&1;
+        return result;
+      }
+      let copyFeedbackTimer=null;
+      async function copyDesign(){
+        const code=encodeDesign();
+        let success=false;
+        try{
+          if(navigator.clipboard?.writeText){
+            await navigator.clipboard.writeText(code);
+            success=true;
+          }else{
+            // Fallback for local file:// pages and older browsers.
+            const temp=document.createElement('textarea');
+            temp.value=code;
+            temp.style.position='fixed';temp.style.opacity='0';
+            document.body.appendChild(temp);temp.select();
+            success=document.execCommand('copy');
+            temp.remove();
+          }
+        }catch(_){}
+        if(!success){
+          window.prompt('Copy your design code:',code);
+          $('artStatus').textContent='Select and copy the code shown.';
+          return;
+        }
+        const btn=$('artCopy');
+        btn.textContent='✓ Copied!';
+        btn.classList.add('copied');
+        $('artStatus').textContent='Design copied.';
+        if(copyFeedbackTimer)clearTimeout(copyFeedbackTimer);
+        copyFeedbackTimer=setTimeout(()=>{
+          btn.textContent='⧉ Copy Design';btn.classList.remove('copied');copyFeedbackTimer=null;
+        },2200);
+      }
+      $('artCopy').onclick=copyDesign;
+      const importPanel=$('artImportPanel');
+      $('artPaste').onclick=()=>{
+        if(transmitting)return;
+        importPanel.hidden=false;
+        $('artImportCode').focus();
+        $('artStatus').textContent='Paste a shared design code into the box, then press Load onto Canvas.';
+      };
+      $('artCancelImport').onclick=()=>{importPanel.hidden=true;};
+      $('artLoadDesign').onclick=()=>{
+        if(transmitting)return;
+        try{
+          const imported=decodeDesign($('artImportCode').value);
+          snapshot();pix.set(imported);refresh();
+          importPanel.hidden=true;
+          $('artImportCode').value='';
+          $('artStatus').textContent='Design loaded onto the canvas! You can draw, erase, undo or send it with light.';
+        }catch(e){$('artStatus').textContent=e.message;window.alert(e.message);}
+      };
+      function setZoom(n){const oldWidth=canvas.width,oldHeight=canvas.height;
+        const cx=(stage.scrollLeft+stage.clientWidth/2)/Math.max(1,oldWidth),cy=(stage.scrollTop+stage.clientHeight/2)/Math.max(1,oldHeight);
+        px=Math.max(5,Math.min(32,Math.round(n)));$('artZoom').value=px;refresh();
+        stage.scrollLeft=cx*canvas.width-stage.clientWidth/2;stage.scrollTop=cy*canvas.height-stage.clientHeight/2;
+      }
+      $('artZoom').oninput=e=>setZoom(Number(e.target.value));
+      $('artZoomOut').onclick=()=>setZoom(px-2);
+      $('artZoomIn').onclick=()=>setZoom(px+2);
+      $('artFit').onclick=()=>setZoom(Math.floor((stage.clientWidth-22)/80));
+      function point(e){const r=canvas.getBoundingClientRect();return {x:Math.floor((e.clientX-r.left)/px),y:Math.floor((e.clientY-r.top)/px)};}
+      function drawLine(a,b){
+        if(!a||!b)return;
+        let x=a.x,y=a.y,dx=Math.abs(b.x-a.x),dy=Math.abs(b.y-a.y),sx=a.x<b.x?1:-1,sy=a.y<b.y?1:-1,err=dx-dy;
+        while(true){if(x>=0&&x<W&&y>=0&&y<H)pix[index(x,y)]=tool==='draw'?1:0;
+          if(x===b.x&&y===b.y)break;let e2=2*err;if(e2>-dy){err-=dy;x+=sx;}if(e2<dx){err+=dx;y+=sy;}}
+      }
+      canvas.addEventListener('pointerdown',e=>{
+        if(transmitting||e.button!==0)return;
+        e.preventDefault();dragging=true;canvas.setPointerCapture(e.pointerId);
+        if(tool==='pan')panStart={x:e.clientX,y:e.clientY,left:stage.scrollLeft,top:stage.scrollTop};
+        else {snapshot();lastPoint=point(e);drawLine(lastPoint,lastPoint);refresh();}
+      });
+      canvas.addEventListener('pointermove',e=>{
+        if(!dragging)return;e.preventDefault();
+        if(tool==='pan'&&panStart){stage.scrollLeft=panStart.left-(e.clientX-panStart.x);stage.scrollTop=panStart.top-(e.clientY-panStart.y);}
+        else {const next=point(e);drawLine(lastPoint,next);lastPoint=next;refresh();}
+      });
+      const end=()=>{dragging=false;lastPoint=null;panStart=null;};
+      canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);
+      canvas.addEventListener('wheel',e=>{if(e.ctrlKey){e.preventDefault();setZoom(px+(e.deltaY<0?1:-1));}},{passive:false});
+      // Packet compatible with the updated Optical_Link_Pixel_Receiver_75ms.ino.
+      // Exactly the same optical timing/framing as original text messages:
+      // 1000ms initial black, 01010 preamble at 112ms per symbol,
+      // then 75ms/bit async bytes (white start, 8 data MSB-first, black stop).
+      // Payload: 'P','X',version=1,count, count*8 row bytes, 32 cell IDs, XOR checksum.
+      async function sendArt(){
+        if(transmitting)return;
+        const {defs,cells}=tiles();
+        if(defs.length>8){$('artStatus').textContent='Drawing exceeds the eight-custom-tile hardware limit.';return;}
+        const packet=[0x50,0x58,1,defs.length,...defs.flat(),...cells];
+        packet.push(packet.reduce((x,b)=>x^b,0));
+        const thisSession=++session;
+        const status=$('artStatus');
+        beginTransmission();
+        try{
+          status.textContent='Place your phone on the photoresistor. Starting countdown…';
+          await countdown();
+          if(!transmitting||thisSession!==session)return;
+          // Reuse the actual original sender functions, rather than a slower art-specific clock.
+          await sendBit('0',INITIAL_BLACK_TIME);
+          if(transmitting) await sendSequence('01010',PREAMBLE_TIME);
+          for(let i=0;i<packet.length&&transmitting;i++){
+            status.textContent=`Sending pixel art: byte ${i+1} of ${packet.length}`;
+            await sendCharacter(String.fromCharCode(packet[i]));
+          }
+          if(transmitting){await sendBit('0',900);status.textContent='Light transmission finished. Check the LCD / Arduino Serial Monitor. (The phone cannot confirm reception.)';}
+          else status.textContent='Transmission stopped.';
+        }catch(e){status.textContent='Transmission error: '+e.message;}
+        finally{finishTransmission();refresh();}
+      }
+      $('artTransmit').onclick=sendArt;
+      // Keep legacy stop button working for both text and art.
+      const priorStop=stopTransmission;
+      stopTransmission=function(){priorStop();++session;$('artStatus').textContent='Transmission stopped.';};
+      refresh();
+    })();
   </script>
 </body>
 </html>
