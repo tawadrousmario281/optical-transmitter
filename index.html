@@ -186,7 +186,7 @@
       </section>
       <p class="note">Place your phone screen over the receiver before transmitting.</p>
     </div>
-    <p class="version-tag">Version 3.1 — Pixel Art</p>
+    <p class="version-tag">Version 3.3 — Pixel Art</p>
   </main>
 
   <div id="countdown"></div>
@@ -977,20 +977,30 @@
         return DESIGN_PREFIX+btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
       }
       function decodeDesign(text){
-        // Accept a raw code or one embedded in a larger shared message.
-        const match=String(text).match(/OLART1:([A-Za-z0-9_-]{214})/);
-        if(!match)throw new Error('No valid Optical Link design code found.');
-        let b64=match[1].replace(/-/g,'+').replace(/_/g,'/');
+        // Codes may arrive with whitespace, line wrapping, or extra message text.
+        const supplied=String(text || '').trim();
+        const marker=supplied.match(/OLART1\s*:/i);
+        if(!marker)throw new Error('No Optical Link drawing code found. Copy a code beginning OLART1:.');
+        const suffix=supplied.slice(marker.index+marker[0].length);
+        // Each 80x16 design has exactly 160 bytes = 214 unpadded Base64 symbols.
+        const compact=suffix.replace(/\s+/g,'');
+        const encoded=compact.match(/^[A-Za-z0-9_+\/-]{214}/);
+        if(!encoded)throw new Error('Drawing code is incomplete. Copy the entire OLART1 code.');
+        let b64=encoded[0].replace(/-/g,'+').replace(/_/g,'/');
         b64+='='.repeat((4-b64.length%4)%4);
-        const binary=atob(b64);
+        let binary;
+        try{binary=atob(b64);}catch(_){throw new Error('Drawing code is damaged or contains invalid characters.');}
         if(binary.length!==160)throw new Error('Incorrect drawing size.');
         const result=new Uint8Array(1280);
         for(let i=0;i<1280;i++)result[i]=(binary.charCodeAt(i>>3)>>(7-(i&7)))&1;
         return result;
       }
       let copyFeedbackTimer=null;
+      let lastCopiedDesignCode='';
       async function copyDesign(){
         const code=encodeDesign();
+        // Preserve an in-page copy even when iOS blocks clipboard writes.
+        lastCopiedDesignCode=code;
         let success=false;
         try{
           if(navigator.clipboard?.writeText){
@@ -1007,8 +1017,13 @@
           }
         }catch(_){}
         if(!success){
-          window.prompt('Copy your design code:',code);
-          $('artStatus').textContent='Select and copy the code shown.';
+          // A prompt is a fallback only: Paste Design can still load this exact
+          // code without clipboard permission using lastCopiedDesignCode.
+          $('artStatus').textContent='Design saved in this page. Paste Design will load it even if clipboard access is blocked.';
+          const btn=$('artCopy');
+          btn.textContent='✓ Saved!';btn.classList.add('copied');
+          if(copyFeedbackTimer)clearTimeout(copyFeedbackTimer);
+          copyFeedbackTimer=setTimeout(()=>{btn.textContent='⧉ Copy Design';btn.classList.remove('copied');},2200);
           return;
         }
         const btn=$('artCopy');
@@ -1022,22 +1037,58 @@
       }
       $('artCopy').onclick=copyDesign;
       const importPanel=$('artImportPanel');
-      $('artPaste').onclick=()=>{
+      $('artPaste').onclick=async()=>{
         if(transmitting)return;
         importPanel.hidden=false;
-        $('artImportCode').focus();
-        $('artStatus').textContent='Paste a shared design code into the box, then press Load onto Canvas.';
+        const field=$('artImportCode');
+        // Never replace a code the user has already manually pasted.
+        if(field.value.trim()){
+          field.focus();
+          $('artStatus').textContent='Press Load onto Canvas to import the code in the box.';
+          return;
+        }
+        let candidate='';
+        // Clipboard reads often fail for a local HTML file on iOS.
+        if(navigator.clipboard?.readText){
+          try{
+            const clipboardText=await navigator.clipboard.readText();
+            if(/OLART1\s*:/i.test(clipboardText))candidate=clipboardText;
+          }catch(_){}
+        }
+        // In-page copy fallback, for users copying and pasting on this website.
+        if(!candidate && lastCopiedDesignCode)candidate=lastCopiedDesignCode;
+        if(candidate){
+          field.value=candidate;
+          $('artStatus').textContent='Drawing code ready. Press Load onto Canvas.';
+        }else{
+          $('artStatus').textContent='No drawing code in clipboard. Copy Design first, or paste a complete OLART1: code into this box.';
+        }
+        field.focus();
       };
       $('artCancelImport').onclick=()=>{importPanel.hidden=true;};
-      $('artLoadDesign').onclick=()=>{
+      $('artLoadDesign').onclick=async()=>{
         if(transmitting)return;
+        const field=$('artImportCode');
         try{
-          const imported=decodeDesign($('artImportCode').value);
+          // Use explicitly pasted text first. A blank box should still work
+          // after Copy Design on the same page, without clipboard permissions.
+          let code=field.value.trim();
+          if(!code && lastCopiedDesignCode)code=lastCopiedDesignCode;
+          if(!code && navigator.clipboard?.readText){
+            try{code=(await navigator.clipboard.readText()).trim();}catch(_){}
+          }
+          if(!code)throw new Error('No code in the design box. Paste the OLART1: code, or press Copy Design first.');
+          const imported=decodeDesign(code);
           snapshot();pix.set(imported);refresh();
           importPanel.hidden=true;
-          $('artImportCode').value='';
+          field.value='';
+          $('artStatus').className='art-status ok';
           $('artStatus').textContent='Design loaded onto the canvas! You can draw, erase, undo or send it with light.';
-        }catch(e){$('artStatus').textContent=e.message;window.alert(e.message);}
+        }catch(e){
+          $('artStatus').className='art-status error';
+          $('artStatus').textContent=e.message;
+          window.alert(e.message);
+        }
       };
       function setZoom(n){const oldWidth=canvas.width,oldHeight=canvas.height;
         const cx=(stage.scrollLeft+stage.clientWidth/2)/Math.max(1,oldWidth),cy=(stage.scrollTop+stage.clientHeight/2)/Math.max(1,oldHeight);
