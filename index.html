@@ -167,7 +167,7 @@
         </div>
         <div class="art-stage" id="artStage"><canvas id="pixelCanvas" width="1120" height="224" aria-label="80 columns by 16 rows editable pixel art canvas"></canvas></div>
         <p class="art-preview-title">REAL LCD PREVIEW</p>
-        <div class="art-preview-wrap"><canvas id="pixelPreview" width="800" height="160" aria-label="Full LCD preview"></canvas></div>
+        <div class="art-preview-wrap"><canvas id="pixelPreview" width="950" height="170" aria-label="LCD preview with one empty pixel between character cells"></canvas></div>
         <p class="art-status" id="artCapacity">Checking LCD compatibility…</p>
         <div class="art-toolbar"><button type="button" class="art-send" id="artTransmit">▶ &nbsp; SEND DRAWING</button></div>
         <p class="art-status" id="artStatus" role="status">Ready.</p>
@@ -186,7 +186,7 @@
       </section>
       <p class="note">Place your phone screen over the receiver before transmitting.</p>
     </div>
-    <p class="version-tag">Version 2.6 — Pixel Art</p>
+    <p class="version-tag">Version 2.8 — Pixel Art</p>
   </main>
 
   <div id="countdown"></div>
@@ -914,9 +914,42 @@
           }
         }
       }
+      // Visual-only LCD spacing: a 5x8 dot character is separated from the
+      // next character by exactly one empty dot column / row. The drawing
+      // canvas and its 80x16 data remain untouched.
+      function drawLCDPreview(){
+        const unit=10, strideX=6, strideY=9;
+        const cols=16*strideX-1, rows=2*strideY-1;
+        preview.width=cols*unit;
+        preview.height=rows*unit;
+        pctx.fillStyle='#bae6ff';
+        pctx.fillRect(0,0,preview.width,preview.height);
+
+        // Keep the one-pixel-equivalent blank gap between 5x8 character cells,
+        // but still draw a visible grid for the real LCD preview.
+        pctx.strokeStyle='#7fb4d0';
+        pctx.lineWidth=1;
+        for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+          const sx=(x+Math.floor(x/5))*unit;
+          const sy=(y+Math.floor(y/8))*unit;
+          pctx.strokeRect(sx+0.5,sy+0.5,unit-1,unit-1);
+        }
+
+        // Slightly tint the inter-character gaps so they read like LCD spacing.
+        pctx.fillStyle='rgba(120, 186, 220, 0.45)';
+        for(let gx=5; gx<cols; gx+=6) pctx.fillRect(gx*unit,0,unit,preview.height);
+        for(let gy=8; gy<rows; gy+=9) pctx.fillRect(0,gy*unit,preview.width,unit);
+
+        pctx.fillStyle='#061729';
+        for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(pix[index(x,y)]){
+          const sx=(x+Math.floor(x/5))*unit;
+          const sy=(y+Math.floor(y/8))*unit;
+          pctx.fillRect(sx+1,sy+1,unit-2,unit-2);
+        }
+      }
       function refresh(){
         drawCanvas(ctx,px,true);
-        drawCanvas(pctx,10,false);
+        drawLCDPreview();
         const data=tiles(),n=data.defs.length;
         $('artCapacity').textContent=`${n} / 8 unique custom LCD tiles · ${data.cells.filter(c=>c!==255).length} / 32 occupied character cells. `+(n<=8?'Drawing is sendable.':'Too many distinct tiles: simplify the drawing or repeat 5×8 patterns.');
         $('artCapacity').className='art-status '+(n<=8?'ok':'error');
@@ -1036,32 +1069,44 @@
       const end=()=>{dragging=false;lastPoint=null;panStart=null;};
       canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);
       canvas.addEventListener('wheel',e=>{if(e.ctrlKey){e.preventDefault();setZoom(px+(e.deltaY<0?1:-1));}},{passive:false});
-      // Packet compatible with the updated Optical_Link_Pixel_Receiver_75ms.ino.
-      // Exactly the same optical timing/framing as original text messages:
-      // 1000ms initial black, 01010 preamble at 112ms per symbol,
-      // then 75ms/bit async bytes (white start, 8 data MSB-first, black stop).
-      // Payload: 'P','X',version=1,count, count*8 row bytes, 32 cell IDs, XOR checksum.
+      // Direct-position sparse drawing protocol v3.
+      // 75ms bits, 112ms preamble: identical to the original message sender.
+      // Header: P X 3 occupiedCount. Then one position+tile descriptor
+      // (bits 0..4 = LCD position 0..31, bits 5..7 = glyph slot 0..7)
+      // per NONEMPTY cell, followed by eight 5-bit rows only when that
+      // glyph slot appears for the first time. A final XOR verifies data.
+      // Receiver paints each completed character as soon as it arrives.
       async function sendArt(){
         if(transmitting)return;
         const {defs,cells}=tiles();
         if(defs.length>8){$('artStatus').textContent='Drawing exceeds the eight-custom-tile hardware limit.';return;}
-        const packet=[0x50,0x58,1,defs.length,...defs.flat(),...cells];
+        const occupied=cells.filter(c=>c!==255).length;
+        const packet=[0x50,0x58,3,occupied];
+        const sentGlyphs=new Set();
+        for(let pos=0;pos<32;pos++){
+          const id=cells[pos];
+          if(id===255)continue; // jump to next occupied character position
+          packet.push((id<<5)|pos);
+          if(!sentGlyphs.has(id)){
+            packet.push(...defs[id]);
+            sentGlyphs.add(id);
+          }
+        }
         packet.push(packet.reduce((x,b)=>x^b,0));
         const thisSession=++session;
         const status=$('artStatus');
         beginTransmission();
         try{
-          status.textContent='Place your phone on the photoresistor. Starting countdown…';
+          status.textContent='Position phone over photoresistor. Starting countdown…';
           await countdown();
           if(!transmitting||thisSession!==session)return;
-          // Reuse the actual original sender functions, rather than a slower art-specific clock.
           await sendBit('0',INITIAL_BLACK_TIME);
-          if(transmitting) await sendSequence('01010',PREAMBLE_TIME);
+          if(transmitting)await sendSequence('01010',PREAMBLE_TIME);
           for(let i=0;i<packet.length&&transmitting;i++){
-            status.textContent=`Sending pixel art: byte ${i+1} of ${packet.length}`;
+            status.textContent=`Sending occupied positions only · ${i+1}/${packet.length} bytes`;
             await sendCharacter(String.fromCharCode(packet[i]));
           }
-          if(transmitting){await sendBit('0',900);status.textContent='Light transmission finished. Check the LCD / Arduino Serial Monitor. (The phone cannot confirm reception.)';}
+          if(transmitting){await sendBit('0',900);status.textContent='Sending complete. Check the LCD and Serial Monitor to confirm received positions.';}
           else status.textContent='Transmission stopped.';
         }catch(e){status.textContent='Transmission error: '+e.message;}
         finally{finishTransmission();refresh();}
